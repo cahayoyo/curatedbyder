@@ -8,3 +8,5 @@ export const MAX_MONEY = 1_000_000_000;
 export const MAX_RATE = 1_000_000;
 export const MAX_QTY = 10_000;
 export const MAX_STOCK = 1_000_000;
+export const MAX_SHEET_ROWS = 1000;
+export const MAX_SHEET_TEXT = 500;
