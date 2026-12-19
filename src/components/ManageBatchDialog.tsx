@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { capture } from "@/lib/posthog";
 import { createBatch, updateBatch, deleteBatch } from "@/server/actions/orders";
 import { MAX_NAME } from "@/lib/limits";
@@ -23,15 +23,51 @@ import { useSuccessModal } from "@/components/SuccessModal";
 
 type Batch = { id: string; name: string };
 
-export function ManageBatchDialog({ batches }: { batches: Batch[] }) {
+export function ManageBatchDialog({
+  batches,
+  defaultOpen = false,
+}: {
+  batches: Batch[];
+  defaultOpen?: boolean;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const newBatchRequested = searchParams.get("newBatch") === "1";
+  const [open, setOpen] = useState(() => newBatchRequested || defaultOpen);
+  const handledNewBatchRef = useRef(false);
   const [fields, setFields] = useState<string[]>([""]);
   const [pending, startTransition] = useTransition();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const { success, error } = useSuccessModal();
+
+  useEffect(() => {
+    if (!newBatchRequested) {
+      handledNewBatchRef.current = false;
+      return;
+    }
+    if (handledNewBatchRef.current) return;
+    handledNewBatchRef.current = true;
+    setOpen(true);
+  }, [newBatchRequested]);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (next) return;
+    setFields([""]);
+    cancelEdit();
+    if (!newBatchRequested) {
+      handledNewBatchRef.current = false;
+      return;
+    }
+    handledNewBatchRef.current = true;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("newBatch");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
 
   function addField() {
     setFields((f) => [...f, ""]);
@@ -104,7 +140,7 @@ export function ManageBatchDialog({ batches }: { batches: Batch[] }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           type="button"
@@ -172,11 +208,7 @@ export function ManageBatchDialog({ batches }: { batches: Batch[] }) {
         <DialogFooter className="flex-row gap-2">
           <Button
             variant="outline"
-            onClick={() => {
-              setOpen(false);
-              setFields([""]);
-              cancelEdit();
-            }}
+            onClick={() => handleOpenChange(false)}
             className="flex-1 border border-input bg-white"
           >
             Tutup

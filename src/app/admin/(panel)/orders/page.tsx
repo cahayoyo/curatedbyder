@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/session";
 import { db } from "@/lib/db";
 import { getBatches } from "@/server/queries/catalog";
+import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { Prisma, PaymentStatus, OrderStatus, Eta } from "@prisma/client";
 import { StatusSelect, PaymentStatusSelect } from "@/components/OrderRow";
@@ -19,7 +20,8 @@ import { OrderFilter } from "@/components/OrderFilter";
 import { SortButton } from "@/components/SortButton";
 import { ListLoader } from "@/components/ListLoader";
 import { parsePerPage, perQuery, scalarize } from "@/lib/pagination";
-import { Plus, ShoppingCart } from "lucide-react";
+import { Plus, ShoppingCart, FileSpreadsheet } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -45,6 +47,7 @@ type OrderSearchParams = {
   dateTo?: string;
   sort?: string;
   dir?: string;
+  newBatch?: string;
 };
 
 const orderInclude = {
@@ -571,8 +574,8 @@ export default async function AdminOrdersPage({
             <ShoppingCart className="h-6 w-6" />
             List Pesanan
           </h2>
-          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
-            <ManageBatchDialog batches={batches} />
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            <ManageBatchDialog batches={batches} defaultOpen={sp.newBatch === "1"} />
             <NavActionButton
               href="/admin/orders/new"
               icon={<Plus className="h-4 w-4" />}
@@ -580,6 +583,15 @@ export default async function AdminOrdersPage({
             >
               Tambah Pesanan
             </NavActionButton>
+            <Button
+              asChild
+              className="h-9 w-full border border-[#0F9D58] bg-[#0F9D58] px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#0B8043] hover:text-white sm:w-40"
+            >
+              <Link href="/admin/orders/sheets">
+                <FileSpreadsheet className="h-4 w-4" />
+                Sheets Pesanan
+              </Link>
+            </Button>
           </div>
         </div>
 
