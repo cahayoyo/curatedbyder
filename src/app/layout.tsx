@@ -28,7 +28,8 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className={`${inter.variable} antialiased`}>
+      {/* Browser extensions (e.g. ColorZilla) inject attributes like cz-shortcut-listen on body. */}
+      <body className={`${inter.variable} antialiased`} suppressHydrationWarning>
         <SuccessModalProvider>{children}</SuccessModalProvider>
         <Analytics />
         <SpeedInsights />
