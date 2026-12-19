@@ -67,6 +67,7 @@ const EDITABLE_COLUMNS: ReadonlyArray<{
   { key: "format", letter: "F", label: "Format Buku", width: "110px" },
   { key: "qty", letter: "G", label: "Qty", width: "78px", numeric: true },
   { key: "price", letter: "H", label: "Harga Buku (Rp)", width: "140px", numeric: true },
+  { key: "shippingCost", letter: "I", label: "Ongkir (Rp)", width: "135px", numeric: true },
 ];
 
 const COLUMN_COUNT = EDITABLE_COLUMNS.length + 2;
@@ -90,6 +91,7 @@ function makeRow(): RowState {
     format: "",
     qty: "",
     price: "",
+    shippingCost: "",
   };
 }
 
@@ -165,6 +167,7 @@ export function OrderSheet({ catalog }: { catalog: SheetCatalogSnapshot }) {
           format: row.format,
           qty: row.qty,
           price: row.price,
+          shippingCost: row.shippingCost,
         },
       });
     });
@@ -323,11 +326,13 @@ export function OrderSheet({ catalog }: { catalog: SheetCatalogSnapshot }) {
       return;
     }
     const text = e.clipboardData.getData("text/plain");
-    if (!text) return;
+    const hasPlainText = Array.from(e.clipboardData.types ?? []).includes("text/plain");
+    if (!text && !hasPlainText) return;
     const startColIndex = EDITABLE_COLUMNS.findIndex((col) => col.key === field);
     if (startColIndex < 0) return;
     e.preventDefault();
-    applyPaste(rowIndex, startColIndex, parseTsv(text));
+    const parsedRows = text ? parseTsv(text) : [];
+    applyPaste(rowIndex, startColIndex, parsedRows.length > 0 ? parsedRows : [[""]]);
   }
 
   function handleInsert() {
@@ -456,18 +461,18 @@ export function OrderSheet({ catalog }: { catalog: SheetCatalogSnapshot }) {
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F9D58]" aria-hidden="true" />
             <span>
-              Klik sel lalu tempel (Ctrl+V) dari Google Sheets atau Excel. Data 9 kolom (dengan No
-              &amp; Total), 8 kolom (dengan No atau Total), atau 7 kolom (tanpa No &amp; Total)
-              langsung terisi; tempelan parsial mengikuti sel aktif; baris header dilewati, No
-              &amp; Total diabaikan.
+              Klik sel lalu tempel (Ctrl+V) dari Google Sheets atau Excel. Data 10 kolom (dengan
+              No, Ongkir &amp; Total) langsung terisi; format lama 9, 8, atau 7 kolom tetap
+              didukung. Tempelan parsial mengikuti sel aktif; baris header dilewati, No &amp;
+              Total diabaikan.
             </span>
           </p>
         </div>
 
         <div className="max-h-[65vh] min-w-0 overflow-auto overscroll-contain">
-          <table className="w-full min-w-[1207px] table-fixed border-separate border-spacing-0 text-sm">
+          <table className="w-full min-w-[1345px] table-fixed border-separate border-spacing-0 text-sm">
             <caption className="sr-only">
-              Grid input pesanan. Kolom A nomor baris, kolom B sampai H dapat diisi, kolom I total
+              Grid input pesanan. Kolom A nomor baris, kolom B sampai I dapat diisi, kolom J total
               harga dihitung otomatis.
             </caption>
             <colgroup>
@@ -501,7 +506,7 @@ export function OrderSheet({ catalog }: { catalog: SheetCatalogSnapshot }) {
                   aria-hidden="true"
                   className="sticky top-0 z-30 h-6 border-b border-[#DADCE0] bg-[#F8F9FA] px-2 text-center text-[11px] font-medium text-gray-500"
                 >
-                  I
+                  J
                 </th>
               </tr>
               <tr>
@@ -593,7 +598,7 @@ export function OrderSheet({ catalog }: { catalog: SheetCatalogSnapshot }) {
                       })}
                       <td
                         className="h-9 border-b border-[#E2E3E3] bg-[#F8F9FA] px-2 text-center align-middle text-sm tabular-nums text-gray-700"
-                        title="Dihitung otomatis = Qty × Harga Buku"
+                        title="Dihitung otomatis = Qty × Harga Buku; Ongkir dihitung per invoice saat pratinjau"
                       >
                         {rowTotal == null ? (
                           <span className="text-gray-400">—</span>
@@ -717,7 +722,19 @@ export function OrderSheet({ catalog }: { catalog: SheetCatalogSnapshot }) {
                         {group.items.length} item
                       </span>
                     </div>
-                    <dl className="mt-2 grid grid-cols-2 gap-1 text-xs">
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      <div>
+                        <dt className="text-muted-foreground">Subtotal</dt>
+                        <dd className="font-semibold tabular-nums text-gray-900">
+                          {formatIDR(group.subtotal)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Ongkir</dt>
+                        <dd className="font-semibold tabular-nums text-gray-900">
+                          {formatIDR(group.shippingCost)}
+                        </dd>
+                      </div>
                       <div>
                         <dt className="text-muted-foreground">Total</dt>
                         <dd className="font-semibold tabular-nums text-gray-900">

@@ -25,6 +25,7 @@ const sheetRowSchema = z.object({
   format: z.string().max(MAX_SHEET_TEXT),
   qty: z.union([z.string().max(MAX_SHEET_TEXT), z.number()]),
   price: z.union([z.string().max(MAX_SHEET_TEXT), z.number()]),
+  shippingCost: z.union([z.string().max(MAX_SHEET_TEXT), z.number()]).optional(),
 });
 
 const sheetRowsSchema = z.array(sheetRowSchema).max(MAX_SHEET_ROWS);
@@ -96,7 +97,7 @@ export async function insertSheetOrders(rows: SheetRowInput[]): Promise<SheetIns
               total: group.total,
               dp: group.dp,
               remaining: group.remaining,
-              shippingCost: 0,
+              shippingCost: group.shippingCost,
               paymentStatus,
               items: {
                 create: group.items.map((it) => ({

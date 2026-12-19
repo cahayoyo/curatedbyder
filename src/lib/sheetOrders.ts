@@ -11,6 +11,7 @@ export type SheetRowInput = {
   format: string;
   qty: string | number;
   price: string | number;
+  shippingCost?: string | number;
 };
 
 export type SheetCatalogSnapshot = {
@@ -22,7 +23,17 @@ export type SheetCatalogSnapshot = {
 
 export type SheetRowError = {
   rowIndex: number;
-  field: "batch" | "eta" | "buyer" | "title" | "format" | "qty" | "price" | "stock" | "row";
+  field:
+    | "batch"
+    | "eta"
+    | "buyer"
+    | "title"
+    | "format"
+    | "qty"
+    | "price"
+    | "shippingCost"
+    | "stock"
+    | "row";
   message: string;
 };
 
@@ -40,6 +51,7 @@ export type SheetRowPreview = {
   qty: number | null;
   unitPrice: number | null;
   subtotal: number | null;
+  shippingCost: number | null;
   dp: number | null;
   errors: string[];
 };
@@ -60,6 +72,8 @@ export type SheetOrderGroup = {
     subtotal: number;
     dp: number;
   }>;
+  subtotal: number;
+  shippingCost: number;
   total: number;
   dp: number;
   remaining: number;
@@ -104,6 +118,7 @@ const LENGTH_CHECKED_FIELDS: Array<[keyof SheetRowInput, string]> = [
   ["format", "Format buku"],
   ["qty", "Qty"],
   ["price", "Harga"],
+  ["shippingCost", "Ongkir"],
 ];
 
 const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
@@ -180,7 +195,8 @@ type GroupAcc = {
   batchName: string;
   eta: string;
   items: SheetOrderGroup["items"];
-  total: number;
+  subtotal: number;
+  shippingCost: number;
   dpSum: number;
 };
 
@@ -278,6 +294,20 @@ export function validateSheetRows(
     if (priceBlank) addError("price", "Harga wajib diisi");
     else if (unitPrice === null) addError("price", `Harga "${clean(row.price)}" tidak valid`);
 
+    const shippingBlank =
+      typeof row.shippingCost === "string"
+        ? row.shippingCost.trim() === ""
+        : row.shippingCost == null;
+    let shippingCost: number | null = null;
+    if (shippingBlank) {
+      shippingCost = 0;
+    } else {
+      shippingCost = parsePrice(row.shippingCost);
+      if (shippingCost === null) {
+        addError("shippingCost", `Ongkir "${clean(row.shippingCost)}" tidak valid`);
+      }
+    }
+
     let subtotal: number | null = null;
     let dp: number | null = null;
     if (qty !== null && unitPrice !== null) {
@@ -302,12 +332,16 @@ export function validateSheetRows(
       eta &&
       qty !== null &&
       unitPrice !== null &&
+      shippingCost !== null &&
       subtotal !== null &&
       dp !== null
     ) {
       const key = `${buyerId}|${batchId}|${eta}`;
       const existing = groupMap.get(key);
-      if ((existing?.total ?? 0) + subtotal > MAX_INT) {
+      const nextSubtotal = (existing?.subtotal ?? 0) + subtotal;
+      const nextShippingCost = (existing?.shippingCost ?? 0) + shippingCost;
+      const nextTotal = nextSubtotal + nextShippingCost;
+      if (!Number.isSafeInteger(nextTotal) || nextTotal > MAX_INT) {
         addError("row", "Total invoice melebihi batas maksimum");
       } else {
         const stockMap = kind === "book" ? bookStock : toyStock;
@@ -323,7 +357,8 @@ export function validateSheetRows(
             batchName,
             eta,
             items: [],
-            total: 0,
+            subtotal: 0,
+            shippingCost: 0,
             dpSum: 0,
           };
           if (!existing) groupMap.set(key, acc);
@@ -337,7 +372,8 @@ export function validateSheetRows(
             subtotal,
             dp,
           });
-          acc.total += subtotal;
+          acc.subtotal = nextSubtotal;
+          acc.shippingCost = nextShippingCost;
           acc.dpSum += dp;
         }
       }
@@ -357,13 +393,15 @@ export function validateSheetRows(
       qty,
       unitPrice,
       subtotal,
+      shippingCost,
       dp,
       errors: rowErrors,
     });
   }
 
   const groups: SheetOrderGroup[] = Array.from(groupMap.values()).map((g) => {
-    const dp = Math.min(g.total, g.dpSum);
+    const total = g.subtotal + g.shippingCost;
+    const dp = Math.min(total, g.dpSum);
     return {
       buyerId: g.buyerId,
       buyerName: g.buyerName,
@@ -371,9 +409,11 @@ export function validateSheetRows(
       batchName: g.batchName,
       eta: g.eta,
       items: g.items,
-      total: g.total,
+      subtotal: g.subtotal,
+      shippingCost: g.shippingCost,
+      total,
       dp,
-      remaining: g.total - dp,
+      remaining: total - dp,
     };
   });
 
@@ -394,7 +434,8 @@ export type SheetEditableField =
   | "title"
   | "format"
   | "qty"
-  | "price";
+  | "price"
+  | "shippingCost";
 
 const PASTE_FIELDS: readonly SheetEditableField[] = [
   "batch",
@@ -404,6 +445,7 @@ const PASTE_FIELDS: readonly SheetEditableField[] = [
   "format",
   "qty",
   "price",
+  "shippingCost",
 ];
 
 export type SheetPasteUpdate = {
@@ -419,9 +461,11 @@ export type SheetPastePlan = {
 
 type HeaderField = SheetEditableField | "no" | "total";
 type PasteLayout = Partial<Record<SheetEditableField, number>>;
-type FullPasteLayout = Record<SheetEditableField, number>;
+type FullPasteLayout = Record<Exclude<SheetEditableField, "shippingCost">, number> & {
+  shippingCost?: number;
+};
 
-// 7 fields only (no No/Total) — also the fields+Total 8-col layout.
+// 7 fields only (no No/Total) — also the old fields+Total 8-col layout (Total ignored).
 const LAYOUT_FIELDS_ONLY: FullPasteLayout = {
   batch: 0,
   eta: 1,
@@ -431,7 +475,7 @@ const LAYOUT_FIELDS_ONLY: FullPasteLayout = {
   qty: 5,
   price: 6,
 };
-// No + 7 fields — also the 9-col No + fields + Total layout (Total ignored).
+// No + 7 fields — also the old 9-col No + fields + Total layout (Total ignored).
 const LAYOUT_NO_FIELDS: FullPasteLayout = {
   batch: 1,
   eta: 2,
@@ -440,6 +484,16 @@ const LAYOUT_NO_FIELDS: FullPasteLayout = {
   format: 5,
   qty: 6,
   price: 7,
+};
+// 8 fields incl. Ongkir — also the 9-col fields + Ongkir + Total layout (Total ignored).
+const LAYOUT_FIELDS_SHIPPING: FullPasteLayout = {
+  ...LAYOUT_FIELDS_ONLY,
+  shippingCost: 7,
+};
+// No + 8 fields incl. Ongkir — also the 10-col No + fields + Ongkir + Total layout (Total ignored).
+const LAYOUT_NO_FIELDS_SHIPPING: FullPasteLayout = {
+  ...LAYOUT_NO_FIELDS,
+  shippingCost: 8,
 };
 
 const SINGLE_CELL_HEADER_FIELDS: Record<string, HeaderField> = {
@@ -469,6 +523,12 @@ const SINGLE_CELL_HEADER_FIELDS: Record<string, HeaderField> = {
   harga: "price",
   price: "price",
   "harga satuan": "price",
+  ongkir: "shippingCost",
+  "ongkir (rp)": "shippingCost",
+  "ongkos kirim": "shippingCost",
+  "biaya kirim": "shippingCost",
+  shipping: "shippingCost",
+  "shipping cost": "shippingCost",
   "total harga (rp)": "total",
   "total harga": "total",
   total: "total",
@@ -604,45 +664,70 @@ function hasFullHeader(fields: PasteLayout): boolean {
   return REQUIRED_HEADER_FIELDS.every((field) => fields[field] != null);
 }
 
-function rowInputForLayout(cells: string[], layout: FullPasteLayout): SheetRowInput {
+function rowInputForLayout(cells: string[], layout: PasteLayout): SheetRowInput {
+  const cellAt = (field: SheetEditableField) => {
+    const idx = layout[field];
+    return idx == null ? "" : clean(cells[idx]);
+  };
   return {
-    batch: clean(cells[layout.batch]),
-    eta: clean(cells[layout.eta]),
-    buyer: clean(cells[layout.buyer]),
-    title: clean(cells[layout.title]),
-    format: clean(cells[layout.format]),
-    qty: clean(cells[layout.qty]),
-    price: clean(cells[layout.price]),
+    batch: cellAt("batch"),
+    eta: cellAt("eta"),
+    buyer: cellAt("buyer"),
+    title: cellAt("title"),
+    format: cellAt("format"),
+    qty: cellAt("qty"),
+    price: cellAt("price"),
+    shippingCost: cellAt("shippingCost"),
   };
 }
 
-function resolveAmbiguousLayout(
+// Old layouts optionally had Total in the column the new layouts use for Ongkir.
+// Prefer the old Total layout when that cell is blank or matches qty x price;
+// otherwise treat it as Ongkir. Invalid money or an uncomputable subtotal
+// (missing/invalid qty or price) keeps the legacy ignored-Total layout.
+function shouldUseOldTotalLayout(
   dataRows: string[][],
-  catalog?: SheetCatalogSnapshot
-): FullPasteLayout {
-  if (catalog) {
-    const errorsFor = (layout: FullPasteLayout) =>
-      validateSheetRows(
-        dataRows.map((cells) => rowInputForLayout(cells, layout)),
-        catalog
-      ).errors.length;
-    const noFieldsErrors = errorsFor(LAYOUT_NO_FIELDS);
-    const fieldsTotalErrors = errorsFor(LAYOUT_FIELDS_ONLY);
-    if (noFieldsErrors !== fieldsTotalErrors) {
-      return noFieldsErrors < fieldsTotalErrors ? LAYOUT_NO_FIELDS : LAYOUT_FIELDS_ONLY;
+  oldLayout: FullPasteLayout,
+  newLayout: FullPasteLayout
+): boolean {
+  const shippingIdx = newLayout.shippingCost;
+  if (shippingIdx == null) return true;
+  let sawMismatch = false;
+  for (const cells of dataRows) {
+    const raw = cells[shippingIdx] ?? "";
+    if (raw.trim() === "") continue;
+    const shippingCost = parsePrice(raw);
+    if (shippingCost === null) return true;
+    const qty = parseQty(cells[oldLayout.qty]);
+    const unitPrice = parsePrice(cells[oldLayout.price]);
+    if (qty === null || unitPrice === null) return true;
+    if (qty * unitPrice !== shippingCost) {
+      sawMismatch = true;
     }
   }
-  // Fallback: a numeric/blank first cell is the "No" column; otherwise the
-  // first cell is Batch and the last column is the read-only Total.
-  const firstCell = clean(dataRows[0]?.[0]);
-  return firstCell === "" || /^\d+$/.test(firstCell)
-    ? LAYOUT_NO_FIELDS
-    : LAYOUT_FIELDS_ONLY;
+  return !sawMismatch;
 }
 
-// A layout can ignore trailing blank columns after its last meaningful column
-// (price/total): fields-only handles 7 cols + optional Total; no-fields handles
-// 8 cols + optional Total.
+function resolveOrientationLayout(
+  dataRows: string[][],
+  candidates: FullPasteLayout[]
+): FullPasteLayout | null {
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0];
+  const oldLayout = candidates.find((layout) => layout.shippingCost == null);
+  const newLayout = candidates.find((layout) => layout.shippingCost != null);
+  if (oldLayout && newLayout) {
+    return shouldUseOldTotalLayout(dataRows, oldLayout, newLayout)
+      ? oldLayout
+      : newLayout;
+  }
+  return candidates[0];
+}
+
+// A layout can ignore trailing blank columns after its last meaningful column:
+// fields-only handles 7 fields + optional Total; fields-shipping handles 8
+// fields + optional Total; no-fields handles No + 7 fields + optional Total;
+// no-fields-shipping handles No + 8 fields + optional Total.
 function hasOnlyTrailingBlanksAfter(dataRows: string[][], maxIndex: number): boolean {
   return dataRows.every((row) =>
     row.every((cell, idx) => idx <= maxIndex || cell.trim() === "")
@@ -656,14 +741,43 @@ function resolveHeaderlessLayout(
   const width = dataRows.reduce((max, row) => Math.max(max, row.length), 0);
   const fieldsOnlyAllowed = width >= 7 && hasOnlyTrailingBlanksAfter(dataRows, 7);
   const noFieldsAllowed = width >= 8 && hasOnlyTrailingBlanksAfter(dataRows, 8);
-  if (!fieldsOnlyAllowed && !noFieldsAllowed) {
+  const fieldsShippingAllowed = width >= 8 && hasOnlyTrailingBlanksAfter(dataRows, 8);
+  const noFieldsShippingAllowed = width >= 9 && hasOnlyTrailingBlanksAfter(dataRows, 9);
+
+  const fieldsCandidates: FullPasteLayout[] = [];
+  if (fieldsOnlyAllowed) fieldsCandidates.push(LAYOUT_FIELDS_ONLY);
+  if (fieldsShippingAllowed) fieldsCandidates.push(LAYOUT_FIELDS_SHIPPING);
+  const noCandidates: FullPasteLayout[] = [];
+  if (noFieldsAllowed) noCandidates.push(LAYOUT_NO_FIELDS);
+  if (noFieldsShippingAllowed) noCandidates.push(LAYOUT_NO_FIELDS_SHIPPING);
+
+  if (fieldsCandidates.length === 0 && noCandidates.length === 0) {
     if (width >= 9) return LAYOUT_NO_FIELDS;
     if (width === 7) return LAYOUT_FIELDS_ONLY;
     return null;
   }
-  if (fieldsOnlyAllowed && !noFieldsAllowed) return LAYOUT_FIELDS_ONLY;
-  if (!fieldsOnlyAllowed && noFieldsAllowed) return LAYOUT_NO_FIELDS;
-  return resolveAmbiguousLayout(dataRows, catalog);
+
+  const fieldsLayout = resolveOrientationLayout(dataRows, fieldsCandidates);
+  const noLayout = resolveOrientationLayout(dataRows, noCandidates);
+  if (!fieldsLayout) return noLayout;
+  if (!noLayout) return fieldsLayout;
+
+  if (catalog) {
+    const errorsFor = (layout: FullPasteLayout) =>
+      validateSheetRows(
+        dataRows.map((cells) => rowInputForLayout(cells, layout)),
+        catalog
+      ).errors.length;
+    const fieldsErrors = errorsFor(fieldsLayout);
+    const noErrors = errorsFor(noLayout);
+    if (fieldsErrors !== noErrors) {
+      return fieldsErrors < noErrors ? fieldsLayout : noLayout;
+    }
+  }
+  // Fallback: a numeric/blank first cell is the "No" column; otherwise the
+  // first cell is Batch.
+  const firstCell = clean(dataRows[0]?.[0]);
+  return firstCell === "" || /^\d+$/.test(firstCell) ? noLayout : fieldsLayout;
 }
 
 export function planSheetPaste(
@@ -672,8 +786,6 @@ export function planSheetPaste(
   catalog?: SheetCatalogSnapshot
 ): SheetPastePlan | null {
   const matrix = trimBlankEdgeRows(parsedRows);
-  if (matrix.length === 0) return null;
-
   const firstRow = matrix[0] ?? [];
   const headerInfo = readHeaderRow(firstRow);
   const singleCell =
@@ -691,13 +803,14 @@ export function planSheetPaste(
   const headerCandidate =
     fullHeaderRow || (exactSingleHeader && matrix.length > 1);
   const isHeader = headerCandidate;
+  // Layout inference drops blank interior rows; full-row pastes keep skipping
+  // them so an all-blank source row never clears existing grid data.
   const dataRows = (isHeader ? matrix.slice(1) : matrix).filter((row) => !isBlankCells(row));
-  if (dataRows.length === 0) return null;
 
   const rawWidth = dataRows.reduce((max, row) => Math.max(max, row.length), 0);
   const fullRowAllowed = isHeader || startColIndex === 0 || rawWidth >= 8;
   let fullLayout: PasteLayout | null = null;
-  if (fullRowAllowed) {
+  if (fullRowAllowed && dataRows.length > 0) {
     fullLayout =
       isHeader && hasFullHeader(headerInfo.fields)
         ? headerInfo.fields
@@ -705,12 +818,15 @@ export function planSheetPaste(
   }
 
   const updates: SheetPasteUpdate[] = [];
+  let rowCount = dataRows.length;
   if (fullLayout) {
     dataRows.forEach((cells, rowOffset) => {
       for (const field of PASTE_FIELDS) {
         const idx = fullLayout[field];
         if (idx == null) {
-          if (field === "format") updates.push({ rowOffset, field, value: "" });
+          if (field === "format" || field === "shippingCost") {
+            updates.push({ rowOffset, field, value: "" });
+          }
           continue;
         }
         updates.push({
@@ -721,10 +837,46 @@ export function planSheetPaste(
       }
     });
   } else {
-    dataRows.forEach((cells, rowOffset) => {
+    // Anchored partial-column paste keeps blank rows/cells as empty updates so
+    // copied blank cells clear stale target values. An empty paste (single
+    // blank cell) still maps to the focused cell.
+    const source = parsedRows.length === 0 ? [[""]] : parsedRows;
+    const anchoredRows = isHeader
+      ? source.slice(source.findIndex((row) => !isBlankCells(row)) + 1)
+      : source;
+    rowCount = anchoredRows.length;
+    const qtyOffset = PASTE_FIELDS.indexOf("qty") - startColIndex;
+    const priceOffset = PASTE_FIELDS.indexOf("price") - startColIndex;
+    anchoredRows.forEach((rawRow, rowOffset) => {
+      const cells = rawRow.length > 0 ? rawRow : [""];
       cells.forEach((raw, c) => {
         const field = PASTE_FIELDS[startColIndex + c];
         if (!field) return;
+        // An anchored old-format row may still end with its ignored Total cell
+        // in the new Ongkir column; clear prefilled ongkir when it matches qty
+        // x price or is not valid money (e.g. a text placeholder).
+        if (
+          field === "shippingCost" &&
+          raw.trim() !== "" &&
+          qtyOffset >= 0 &&
+          priceOffset >= 0
+        ) {
+          const shippingCost = parsePrice(raw);
+          if (shippingCost === null) {
+            updates.push({ rowOffset, field, value: "" });
+            return;
+          }
+          const qty = parseQty(cells[qtyOffset]);
+          const unitPrice = parsePrice(cells[priceOffset]);
+          if (
+            qty !== null &&
+            unitPrice !== null &&
+            qty * unitPrice === shippingCost
+          ) {
+            updates.push({ rowOffset, field, value: "" });
+            return;
+          }
+        }
         updates.push({
           rowOffset,
           field,
@@ -735,5 +887,5 @@ export function planSheetPaste(
   }
 
   if (updates.length === 0) return null;
-  return { rowCount: dataRows.length, updates };
+  return { rowCount, updates };
 }
