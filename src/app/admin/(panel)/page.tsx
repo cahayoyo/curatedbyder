@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { formatIDR } from "@/lib/format";
 import { getOverviewStats, type Delta } from "@/server/queries/overview";
 import { requireAdmin, requireRole } from "@/lib/session";
@@ -36,36 +37,31 @@ import type { LucideIcon } from "lucide-react";
 import { STATUS_BADGE } from "@/lib/orderOptions";
 
 const STEPS = [
-  { key: "ORDER_PLACED", label: "Order Placed", dot: "bg-teal-500", icon: ClipboardList },
-  { key: "ARRIVED_AT_WAREHOUSE", label: "Arrived at Warehouse", dot: "bg-violet-500", icon: Warehouse },
-  { key: "SHIPPED_TO_CUSTOMER", label: "Shipped to Customer", dot: "bg-orange-500", icon: PackageCheck },
-  { key: "OUT_OF_STOCK", label: "Out of Stock", dot: "bg-red-500", icon: PackageX },
+  {
+    key: "ORDER_PLACED",
+    label: "Order Placed",
+    icon: ClipboardList,
+    tile: "border-teal-200/80 bg-teal-50 text-teal-600",
+  },
+  {
+    key: "ARRIVED_AT_WAREHOUSE",
+    label: "Arrived at Warehouse",
+    icon: Warehouse,
+    tile: "border-violet-200/80 bg-violet-50 text-violet-600",
+  },
+  {
+    key: "SHIPPED_TO_CUSTOMER",
+    label: "Shipped to Customer",
+    icon: PackageCheck,
+    tile: "border-orange-200/80 bg-orange-50 text-orange-600",
+  },
+  {
+    key: "OUT_OF_STOCK",
+    label: "Out of Stock",
+    icon: PackageX,
+    tile: "border-red-200/80 bg-red-50 text-red-500",
+  },
 ] as const;
-
-const TONES = {
-  rose: {
-    card: "via-[#F9E4E4] to-[#F3CFCF]",
-    chip: "bg-[#F5CACA] text-[#A84040]",
-    wave: "#D97A7A",
-  },
-  green: {
-    card: "via-[#E8F3EC] to-[#CFE7D8]",
-    chip: "bg-[#CDEBDA] text-emerald-700",
-    wave: "#6FBD8E",
-  },
-  violet: {
-    card: "via-[#F8F0DC] to-[#F0E3BD]",
-    chip: "bg-[#F3E3B8] text-amber-700",
-    wave: "#DFB560",
-  },
-  blue: {
-    card: "via-[#E4EEF7] to-[#CFE2F0]",
-    chip: "bg-[#CBE2F5] text-sky-700",
-    wave: "#7FB5E6",
-  },
-} as const;
-
-type Tone = keyof typeof TONES;
 
 const AVATAR_TONES = [
   "bg-[#FBE6E6] text-[#C96A6A]",
@@ -88,7 +84,7 @@ function BuyerAvatar({ name, index }: { name: string; index: number }) {
   return (
     <span
       className={cn(
-        "flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+        "flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold shadow-sm ring-2 ring-white",
         AVATAR_TONES[index % AVATAR_TONES.length]
       )}
     >
@@ -97,35 +93,19 @@ function BuyerAvatar({ name, index }: { name: string; index: number }) {
   );
 }
 
-function ItemThumb({
-  image,
-  title,
-  size,
-}: {
-  image: string | null;
-  title: string;
-  size: string;
-}) {
+function ItemThumb({ image, title }: { image: string | null; title: string }) {
   if (!image) {
     return (
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded border-2 border-dashed border-[#D97A7A]/50 bg-[#FED6D6]/20 text-[#D97A7A]/70",
-          size
-        )}
-      >
-        <ImageIcon className="h-3.5 w-3.5" />
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#D97A7A]/45 bg-[#FBE6E6]/60 text-[#C96A6A]/80">
+        <ImageIcon className="h-4 w-4" />
       </div>
     );
   }
   return (
-    <div
-      className={cn(
-        "relative shrink-0 overflow-hidden rounded bg-black/5",
-        size
-      )}
-    >
-      <Image src={image} alt={title} fill sizes="40px" className="object-cover object-center" />
+    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#F0CBCB]/70 bg-white p-0.5 shadow-sm">
+      <div className="relative h-full w-full overflow-hidden rounded-lg">
+        <Image src={image} alt={title} fill sizes="48px" className="object-cover object-center" />
+      </div>
     </div>
   );
 }
@@ -133,169 +113,351 @@ function ItemThumb({
 function DeltaLine({ delta }: { delta: Delta }) {
   if (delta.percentChange == null) return null;
   const up = delta.percentChange >= 0;
+  const ArrowIcon = up ? ArrowUp : ArrowDown;
   return (
     <p
       className={cn(
-        "mt-0.5 flex items-center gap-1 text-xs font-medium",
-        up ? "text-emerald-600" : "text-red-500"
+        "mt-2.5 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset",
+        up
+          ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+          : "bg-red-50 text-red-600 ring-red-200/80"
       )}
     >
-      {up ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
-      {up ? "+" : ""}
-      {delta.percentChange}% dari bulan lalu
+      <ArrowIcon className="h-3 w-3 shrink-0" />
+      <span className="min-w-0">
+        {up ? "+" : ""}
+        {delta.percentChange}% dari bulan lalu
+      </span>
     </p>
   );
 }
 
-function MiniBars() {
-  const heights = ["h-4", "h-7", "h-5", "h-9", "h-11", "h-6"];
+function SectionHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  href,
+  linkLabel = "Lihat detail",
+}: {
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  href: string;
+  linkLabel?: string;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-3">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F0CBCB]/70 bg-white text-[#C96A6A] shadow-sm">
+          <Icon className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold leading-tight tracking-tight text-gray-900">
+            {title}
+          </h2>
+          <p className="hidden text-xs text-[#8A6A6A] sm:block">{subtitle}</p>
+        </div>
+      </div>
+      <Link
+        href={href}
+        className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-[#F0CBCB] bg-white/90 px-3 text-[13px] font-semibold text-[#B04A4A] shadow-sm transition-all duration-200 hover:border-[#DFA6A6] hover:bg-[#FFF9F9] hover:text-[#8F3A3A] hover:shadow-[0_6px_16px_-8px_rgba(176,74,74,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96A6A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FDF1F1] active:scale-[0.98] active:bg-[#FBE6E6] sm:gap-1.5 sm:px-3.5 sm:text-sm"
+      >
+        {linkLabel}
+        <ArrowRight className="h-4 w-4 shrink-0 text-[#C96A6A]" />
+      </Link>
+    </div>
+  );
+}
+
+const ORDER_TONES = {
+  rose: {
+    card: "to-[#FFF5F5]",
+    tile: "bg-gradient-to-br from-[#D97A7A] to-[#B04A4A] text-white shadow-[0_6px_14px_-6px_rgba(176,74,74,0.6)]",
+    bar: "from-[#D97A7A]/70 to-[#D97A7A]/10",
+    glow: "bg-[#F3CFCF]/70",
+  },
+  gold: {
+    card: "to-[#FFFAF0]",
+    tile: "border border-[#EFD9A8] bg-gradient-to-br from-[#FCF5E3] to-[#F5E4BC] text-[#A9782B]",
+    bar: "from-[#D9B25F]/60 to-[#D9B25F]/10",
+    glow: "bg-[#F3E3B8]/60",
+  },
+  blue: {
+    card: "to-[#F5FAFE]",
+    tile: "border border-[#CFE2F0] bg-gradient-to-br from-[#EEF5FB] to-[#D7E9F6] text-[#4A82B0]",
+    bar: "from-[#7FB5E6]/60 to-[#7FB5E6]/10",
+    glow: "bg-[#CBE2F5]/60",
+  },
+} as const;
+
+type OrderTone = keyof typeof ORDER_TONES;
+
+const ORDER_BAR_HEIGHTS = ["h-2", "h-4", "h-3", "h-6", "h-8", "h-4"] as const;
+
+function OrderBars({ barClass }: { barClass: string }) {
   return (
     <div
-      className="ml-auto hidden shrink-0 items-end gap-1.5 pr-1 xl:flex"
       aria-hidden
+      className="pointer-events-none flex shrink-0 items-end gap-0.5 sm:absolute sm:right-4 sm:top-4 sm:h-10 sm:gap-1 lg:right-5 lg:top-5"
     >
-      {heights.map((h, i) => (
+      {ORDER_BAR_HEIGHTS.map((h, i) => (
         <span
           key={i}
-          className={cn(
-            "w-2.5 rounded-full bg-gradient-to-t from-[#D97A7A]/50 to-[#D97A7A]/10",
-            h
-          )}
+          className={cn("w-1 rounded-full bg-gradient-to-t sm:w-1.5", barClass, h)}
         />
       ))}
     </div>
   );
 }
 
-function MiniWave({
-  stroke,
-  hideOnMobile,
+function OrderStatCard({
+  icon: Icon,
+  label,
+  value,
+  delta,
+  tone,
 }: {
-  stroke: string;
-  hideOnMobile?: boolean;
+  icon: LucideIcon;
+  label: string;
+  value: string | number;
+  delta: Delta;
+  tone: OrderTone;
 }) {
+  const t = ORDER_TONES[tone];
+  return (
+    <article
+      className={cn(
+        "relative isolate flex items-center gap-2 overflow-hidden rounded-2xl border border-[#F0CBCB]/70 bg-gradient-to-br from-white via-[#FFFDFD] p-3 shadow-[0_10px_28px_-20px_rgba(176,74,74,0.55)] transition-all duration-200 hover:border-[#E7BFBF] hover:shadow-[0_14px_32px_-20px_rgba(176,74,74,0.65)] sm:block sm:p-3.5 lg:p-5",
+        t.card
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -right-8 -top-10 -z-10 h-24 w-24 rounded-full blur-2xl",
+          t.glow
+        )}
+      />
+      <span
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+          t.tile
+        )}
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1 sm:mt-3">
+        <p className="text-[13px] font-medium leading-tight text-[#7A5C5C] sm:text-sm">
+          {label}
+        </p>
+        <StatValue
+          value={value}
+          className="mt-1.5 text-2xl font-bold leading-none tracking-tight text-[#3B2424] lg:text-3xl"
+        />
+        <DeltaLine delta={delta} />
+      </div>
+      <OrderBars barClass={t.bar} />
+    </article>
+  );
+}
+
+const FINANCE_TONES = {
+  green: {
+    card: "to-[#F3FBF6]",
+    tile: "border border-[#CDEBDA] bg-gradient-to-br from-[#EEF8F1] to-[#D7EFE0] text-[#3E8E63]",
+    glow: "bg-[#CDEBDA]/60",
+    wave: "#6FBD8E",
+  },
+  blue: {
+    card: "to-[#F5FAFE]",
+    tile: "border border-[#CFE2F0] bg-gradient-to-br from-[#EEF5FB] to-[#D7E9F6] text-[#4A82B0]",
+    glow: "bg-[#CBE2F5]/60",
+    wave: "#7FB5E6",
+  },
+  gold: {
+    card: "to-[#FFFAF0]",
+    tile: "border border-[#EFD9A8] bg-gradient-to-br from-[#FCF5E3] to-[#F5E4BC] text-[#A9782B]",
+    glow: "bg-[#F3E3B8]/60",
+    wave: "#D9B25F",
+  },
+} as const;
+
+type FinanceTone = keyof typeof FINANCE_TONES;
+
+function FinanceWave({ stroke, className }: { stroke: string; className?: string }) {
   const line = "M2 32 C10 22 16 34 24 26 C32 18 36 30 44 20 C52 10 58 18 62 8";
   return (
-    <svg
-      viewBox="0 0 64 40"
-      className={cn(
-        "ml-auto h-12 w-20 shrink-0",
-        hideOnMobile && "hidden md:block"
-      )}
-      aria-hidden
-      fill="none"
-    >
+    <svg viewBox="0 0 64 40" className={cn("shrink-0", className)} aria-hidden fill="none">
       <path d={`${line} L62 40 L2 40 Z`} fill={stroke} opacity="0.18" stroke="none" />
       <path d={line} stroke={stroke} strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
 
-function StatCard({
+function FinanceStatCard({
   icon: Icon,
   label,
   value,
   delta,
-  tone = "rose",
-  decor,
-  compact,
-  className,
-  valueClassName,
+  tone,
 }: {
   icon: LucideIcon;
   label: string;
   value: string | number;
   delta: Delta;
-  tone?: Tone;
-  decor?: "bars" | "wave" | "wave-desktop";
-  compact?: boolean;
-  className?: string;
-  valueClassName?: string;
+  tone: FinanceTone;
 }) {
+  const t = FINANCE_TONES[tone];
   return (
-    <div
+    <article
       className={cn(
-        "rounded-xl border border-[#F0CBCB]/60 bg-gradient-to-br from-white shadow-sm",
-        TONES[tone].card,
-        compact ? "p-3 md:p-5" : "p-5",
-        className
+        "relative overflow-hidden rounded-2xl border border-[#F0CBCB]/70 bg-gradient-to-br from-white via-[#FFFDFD] p-3.5 shadow-[0_10px_28px_-20px_rgba(176,74,74,0.55)] transition-all duration-200 hover:border-[#E7BFBF] hover:shadow-[0_14px_32px_-20px_rgba(176,74,74,0.65)] sm:p-4 xl:p-5",
+        t.card
       )}
     >
-      <div
+      <span
+        aria-hidden
         className={cn(
-          "flex items-center gap-4",
-          compact && "flex-col gap-2 text-center md:flex-row md:gap-4 md:text-left"
+          "pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full blur-2xl",
+          t.glow
         )}
-      >
-        <div
+      />
+      <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 sm:flex sm:items-center sm:gap-3.5">
+        <span
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-full",
-            TONES[tone].chip,
-            compact ? "h-10 w-10 md:h-12 md:w-12" : "h-12 w-12"
+            "col-start-1 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+            t.tile
           )}
         >
-          <Icon
-            className={cn(
-              "h-6 w-6",
-              compact && "h-5 w-5 md:h-6 md:w-6"
-            )}
-          />
-        </div>
-        <div className="min-w-0 md:flex-1">
-          <p
-            className={cn(
-              "truncate text-sm text-muted-foreground",
-              compact && "text-xs md:text-sm"
-            )}
-          >
+          <Icon className="h-5 w-5" />
+        </span>
+        <div className="col-span-3 row-start-2 min-w-0 sm:col-span-1 sm:flex-1">
+          <p className="text-[13px] font-medium leading-tight text-[#7A5C5C] sm:text-sm">
             {label}
           </p>
           <StatValue
             value={value}
-            className={cn(
-              valueClassName ??
-                "text-2xl font-bold text-gray-900 md:text-3xl",
-              "truncate"
-            )}
+            className="mt-1.5 whitespace-nowrap text-xl font-bold leading-none tracking-tight text-[#3B2424] xl:text-2xl"
           />
           <DeltaLine delta={delta} />
         </div>
-        {decor === "bars" && <MiniBars />}
-        {(decor === "wave" || decor === "wave-desktop") && (
-          <MiniWave
-            stroke={TONES[tone].wave}
-            hideOnMobile={decor === "wave-desktop"}
-          />
+        <FinanceWave
+          stroke={t.wave}
+          className="col-start-3 row-start-1 h-8 w-16 justify-self-end sm:h-10 sm:w-14 xl:h-12 xl:w-20"
+        />
+      </div>
+    </article>
+  );
+}
+
+const TOP_TONES = {
+  rose: {
+    card: "to-[#FFF5F5]",
+    tile: "border-[#F3CFCF] bg-gradient-to-br from-[#FDF1F1] to-[#F8DEDE] text-[#B04A4A]",
+    glow: "bg-[#F3CFCF]/60",
+  },
+  gold: {
+    card: "to-[#FFFAF0]",
+    tile: "border-[#EFD9A8] bg-gradient-to-br from-[#FCF5E3] to-[#F5E4BC] text-[#A9782B]",
+    glow: "bg-[#F3E3B8]/60",
+  },
+  blue: {
+    card: "to-[#F5FAFE]",
+    tile: "border-[#CFE2F0] bg-gradient-to-br from-[#EEF5FB] to-[#D7E9F6] text-[#4A82B0]",
+    glow: "bg-[#CBE2F5]/60",
+  },
+} as const;
+
+type TopTone = keyof typeof TOP_TONES;
+
+function TopListCard({
+  icon: Icon,
+  title,
+  href,
+  tone,
+  isEmpty,
+  emptyText,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  href: string;
+  tone: TopTone;
+  isEmpty: boolean;
+  emptyText: string;
+  children: ReactNode;
+}) {
+  const t = TOP_TONES[tone];
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border border-[#F0CBCB]/70 bg-gradient-to-br from-white via-[#FFFDFD] p-4 shadow-[0_10px_28px_-20px_rgba(176,74,74,0.55)]",
+        t.card
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full blur-2xl",
+          t.glow
+        )}
+      />
+      <div className="relative">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border shadow-sm",
+                t.tile
+              )}
+            >
+              <Icon className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-bold leading-tight tracking-tight text-gray-900">
+              {title}
+            </h2>
+          </div>
+          <Link
+            href={href}
+            className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-1.5 text-xs font-semibold text-[#B04A4A] transition-colors duration-200 hover:bg-[#FBE6E6] hover:text-[#8F3A3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96A6A] focus-visible:ring-offset-2 focus-visible:ring-offset-white active:bg-[#F6D5D5]"
+          >
+            Lihat semua
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#C96A6A]" />
+          </Link>
+        </div>
+        {isEmpty ? (
+          <p className="py-6 text-center text-sm text-[#8A6A6A]">{emptyText}</p>
+        ) : (
+          children
         )}
       </div>
     </div>
   );
 }
 
-function SectionHeading({
-  icon: Icon,
-  title,
-  href,
-  linkLabel = "Lihat detail",
-}: {
-  icon: LucideIcon;
-  title: string;
-  href: string;
-  linkLabel?: string;
-}) {
+function GreetingCard({ dateLabel, name }: { dateLabel: string; name: string }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
-        <Icon className="h-5 w-5 text-[#C96A6A]" />
-        {title}
-      </h2>
-      <Link
-        href={href}
-        className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#C96A6A] transition-colors hover:text-[#B04A4A]"
-      >
-        {linkLabel}
-        <ArrowRight className="h-4 w-4" />
-      </Link>
+    <div className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[#F0CBCB]/80 bg-gradient-to-br from-white via-[#FFF9F9] to-[#F9E4E4] px-3.5 py-2.5 shadow-[0_10px_28px_-20px_rgba(176,74,74,0.55)] sm:flex-auto sm:px-4 xl:flex-none">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#F3CFCF]/70 blur-2xl"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -bottom-12 right-16 h-20 w-20 rounded-full bg-white/70 blur-xl"
+      />
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#D97A7A] to-[#B04A4A] text-white shadow-[0_6px_14px_-6px_rgba(176,74,74,0.6)]">
+        <CalendarDays className="h-5 w-5" />
+      </span>
+      <div className="relative min-w-0">
+        <p className="whitespace-nowrap text-[13px] font-semibold leading-tight tracking-tight text-[#3B2424] sm:text-sm">
+          {dateLabel}
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#B04A4A]">
+          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97A7A]" />
+          Selamat Datang, {name}!
+        </p>
+      </div>
     </div>
   );
 }
@@ -320,164 +482,170 @@ export default async function AdminOverviewPage({
   }).format(new Date());
 
   const financialBase = stats.totalDp + stats.totalRemaining;
+  const greetingName = session?.user?.role === "SUPER_ADMIN" ? "Admin" : "Pengguna";
 
   return (
     <RangeProvider>
       <div className="space-y-6 px-2 md:px-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-3">
-          <LayoutDashboard className="mt-1.5 h-7 w-7 shrink-0 text-[#C96A6A]" />
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Overview</h1>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#F0CBCB]/70 bg-white text-[#C96A6A] shadow-sm">
+            <LayoutDashboard className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold tracking-tight text-gray-900">Overview</h1>
             <p className="text-sm text-muted-foreground">
               Ringkasan Aktivitas CuratedByDer.
             </p>
           </div>
         </div>
-        <div className="flex flex-nowrap items-stretch justify-between gap-2 sm:gap-3">
-          <div className="flex w-fit shrink-0 items-center gap-2 rounded-xl bg-[#FBE6E6] px-4 py-3 sm:gap-3 sm:px-5">
-            <CalendarDays className="h-5 w-5 shrink-0 text-[#C96A6A] sm:h-6 sm:w-6" />
-            <div>
-              <p className="whitespace-nowrap text-xs font-bold text-[#B04A4A] sm:text-sm">{dateLabel}</p>
-              <p className="whitespace-nowrap text-xs text-[#C96A6A]">
-                Selamat Datang, {session?.user?.role === "SUPER_ADMIN" ? "Admin" : "Pengguna"}!
-              </p>
-            </div>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap xl:justify-end">
+          <GreetingCard dateLabel={dateLabel} name={greetingName} />
+          <div className="flex items-stretch gap-2 sm:ml-auto sm:shrink-0 sm:gap-2.5">
+            <Link
+              href="/admin/settings"
+              aria-label="Pengaturan"
+              title="Pengaturan"
+              className="group inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#F0CBCB] bg-white/90 px-3 text-[13px] font-semibold text-[#B04A4A] shadow-sm transition-all duration-200 hover:-translate-y-px hover:border-[#DFA6A6] hover:bg-[#FFF9F9] hover:text-[#8F3A3A] hover:shadow-[0_6px_16px_-8px_rgba(176,74,74,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96A6A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FDF1F1] active:translate-y-0 active:scale-[0.98] active:bg-[#FBE6E6] sm:px-3.5 sm:text-sm"
+            >
+              <Settings className="h-4 w-4 shrink-0 text-[#C96A6A] transition-transform duration-300 group-hover:rotate-45" />
+              <span className="whitespace-nowrap">Pengaturan</span>
+            </Link>
+            <RangePicker value={range?.days} />
           </div>
-          <Link
-            href="/admin/settings"
-            aria-label="Pengaturan"
-            className="flex w-fit shrink-0 items-center gap-2 rounded-xl bg-[#FBE6E6] px-4 py-3 text-xs font-bold text-[#B04A4A] transition-colors hover:bg-[#F6D5D5] sm:gap-3 sm:px-5 sm:text-sm"
-          >
-            <Settings className="h-5 w-5 shrink-0 text-[#C96A6A] sm:h-6 sm:w-6" />
-            <span className="hidden whitespace-nowrap sm:inline">Pengaturan</span>
-          </Link>
-          <RangePicker value={range?.days} />
         </div>
       </div>
 
       {/* Orders */}
       <section>
-        <SectionHeading icon={ShoppingCart} title="Orders" href="/admin/orders" />
-        <div className="grid grid-cols-3 gap-2 md:gap-4">
-          <StatCard
+        <SectionHeader
+          icon={ShoppingCart}
+          title="Orders"
+          subtitle="Ringkasan pesanan"
+          href="/admin/orders"
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
+          <OrderStatCard
             icon={FileText}
             label="Total Invoice"
-            decor="bars"
-            compact
             value={stats.totalOrders}
             delta={stats.orderDeltas.total}
+            tone="rose"
           />
-          <StatCard
+          <OrderStatCard
             icon={BookOpen}
             label="Pesanan Buku"
-            decor="bars"
-            compact
             value={stats.bookOrders}
             delta={stats.orderDeltas.book}
+            tone="gold"
           />
-          <StatCard
+          <OrderStatCard
             icon={Blocks}
             label="Pesanan Mainan"
-            decor="bars"
-            compact
             value={stats.toyOrders}
             delta={stats.orderDeltas.toy}
+            tone="blue"
           />
         </div>
       </section>
 
       {/* Financial */}
       <section>
-        <SectionHeading
+        <SectionHeader
           icon={TrendingUp}
           title="Financial"
+          subtitle="Ringkasan keuangan"
           href="/admin/orders"
         />
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="flex w-full min-w-0 flex-col items-center gap-4 rounded-xl border border-[#F0CBCB]/60 bg-gradient-to-br from-[#FCF7EC] via-[#FDF2F0] to-[#FBE3E3] p-4 shadow-sm lg:flex-row lg:justify-center lg:gap-14">
-            <FinancialDonut
-              revenue={stats.revenue}
-              dp={stats.totalDp}
-              remaining={stats.totalRemaining}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-4 xl:items-stretch">
+          <div className="relative overflow-hidden rounded-2xl border border-[#F0CBCB]/70 bg-gradient-to-br from-white via-[#FFFDFD] to-[#FFF8F8] p-4 shadow-[0_10px_28px_-20px_rgba(176,74,74,0.55)] sm:p-5 xl:p-6">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[#F3CFCF]/50 blur-3xl"
             />
-            <div className="w-full min-w-0 flex-1 lg:max-w-[420px] lg:self-start">
-              <h3 className="text-lg font-bold text-gray-900">Distribusi Keuangan</h3>
-              <p className="text-sm text-muted-foreground">
-                Proporsi DP dan sisa tagihan.
-              </p>
-              <ul className="mt-8 grid w-full grid-cols-[minmax(0,1fr)_max-content] gap-x-6 gap-y-6">
-                {(
-                  [
-                    { name: "Revenue", desc: "Total nilai semua transaksi", value: stats.revenue, color: "#7FC49A", pct: false },
-                    { name: "DP (Uang Muka)", desc: "Uang muka yang sudah diterima", value: stats.totalDp, color: "#7FB5E6", pct: true },
-                    { name: "Sisa Tagihan", desc: "Menunggu pelunasan pembeli", value: stats.totalRemaining, color: "#F6D88C", pct: true },
-                  ] as const
-                ).map((row) => {
-                  return (
-                    <li key={row.name} className="contents">
-                      <div className="flex min-w-0 items-start gap-2">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -bottom-14 -left-10 h-40 w-40 rounded-full bg-[#F3E3B8]/35 blur-3xl"
+            />
+            <div className="relative flex flex-col items-center gap-5 xl:flex-row xl:items-center xl:gap-8">
+              <FinancialDonut
+                revenue={stats.revenue}
+                dp={stats.totalDp}
+                remaining={stats.totalRemaining}
+              />
+              <div className="w-full min-w-0 flex-1">
+                <h3 className="text-lg font-bold tracking-tight text-[#3B2424]">
+                  Distribusi Keuangan
+                </h3>
+                <p className="mt-0.5 text-sm text-[#8A6A6A]">
+                  Proporsi DP dan sisa tagihan.
+                </p>
+                <ul className="mt-4 space-y-2.5">
+                  {(
+                    [
+                      { name: "Revenue", desc: "Total nilai semua transaksi", value: stats.revenue, color: "#7FC49A", pct: false },
+                      { name: "DP (Uang Muka)", desc: "Uang muka yang sudah diterima", value: stats.totalDp, color: "#7FB5E6", pct: true },
+                      { name: "Sisa Tagihan", desc: "Menunggu pelunasan pembeli", value: stats.totalRemaining, color: "#F6D88C", pct: true },
+                    ] as const
+                  ).map((row) => (
+                    <li
+                      key={row.name}
+                      className="flex flex-col gap-1.5 rounded-xl border border-[#F0CBCB]/50 bg-white/80 px-3.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+                    >
+                      <div className="flex min-w-0 items-start gap-2.5">
                         <span
-                          className="mt-2.5 h-5 w-5 shrink-0 rounded-full"
+                          className="mt-1 h-3 w-3 shrink-0 rounded-full shadow-sm ring-2 ring-white"
                           style={{ backgroundColor: row.color }}
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-gray-900">
+                          <p className="text-sm font-semibold leading-snug text-[#3B2424]">
                             {row.name}
                           </p>
-                          <p className="truncate text-xs text-muted-foreground">{row.desc}</p>
+                          <p className="mt-0.5 text-xs leading-snug text-[#8A6A6A]">
+                            {row.desc}
+                          </p>
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
+                      <div className="flex items-baseline justify-between gap-2 pl-6 sm:block sm:shrink-0 sm:pl-0 sm:text-right">
                         <StatValue
                           value={formatIDR(row.value)}
-                          className="text-base font-bold text-gray-900"
+                          className="whitespace-nowrap text-sm font-bold text-[#3B2424] sm:text-base"
                         />
                         {row.pct && (
                           <StatValue
                             value={`${financialBase ? Math.round((row.value / financialBase) * 100) : 0}%`}
-                            className="text-sm text-muted-foreground"
+                            className="whitespace-nowrap text-xs font-medium text-[#8A6A6A] sm:mt-0.5 sm:block"
                           />
                         )}
                       </div>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-1 md:gap-2">
-            <StatCard
+          <div className="grid min-w-0 grid-cols-1 gap-2.5 lg:gap-3">
+            <FinanceStatCard
               icon={ReceiptText}
               label="Total Revenue"
               value={formatIDR(stats.revenue)}
-              valueClassName="text-xl font-bold text-gray-900 md:text-2xl"
               delta={stats.financialDeltas.revenue}
-               tone="green"
-               decor="wave-desktop"
-               compact
-               className="col-span-2 md:col-span-1"
+              tone="green"
             />
-            <StatCard
+            <FinanceStatCard
               icon={Wallet}
               label="Total DP"
               value={formatIDR(stats.totalDp)}
-              valueClassName="text-xl font-bold text-gray-900 md:text-2xl"
               delta={stats.financialDeltas.dp}
               tone="blue"
-              decor="wave-desktop"
-              compact
             />
-            <StatCard
+            <FinanceStatCard
               icon={PieChart}
               label="Total Sisa Tagihan"
               value={formatIDR(stats.totalRemaining)}
-              valueClassName="text-xl font-bold text-gray-900 md:text-2xl"
               delta={stats.financialDeltas.remaining}
-              tone="violet"
-              decor="wave-desktop"
-              compact
+              tone="gold"
             />
           </div>
         </div>
@@ -485,108 +653,137 @@ export default async function AdminOverviewPage({
 
       {/* Operational */}
       <section>
-        <SectionHeading icon={PackageCheck} title="Operational" href="/admin/orders" />
-        <div className="overflow-x-auto rounded-xl border border-[#F0CBCB]/60 bg-gradient-to-br from-white via-[#F9E4E4] to-[#F3CFCF] p-5 shadow-sm">
-          <div className="relative grid grid-cols-2 gap-6 md:grid-cols-4">
+        <SectionHeader
+          icon={PackageCheck}
+          title="Operational"
+          subtitle="Status pesanan"
+          href="/admin/orders"
+        />
+        <div className="relative overflow-hidden rounded-2xl border border-[#F0CBCB]/70 bg-gradient-to-br from-white via-[#FFFDFD] to-[#FFF8F8] p-3.5 shadow-[0_10px_28px_-20px_rgba(176,74,74,0.55)] sm:p-5">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[#F3CFCF]/50 blur-3xl"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -bottom-14 -left-10 h-40 w-40 rounded-full bg-[#F3E3B8]/35 blur-3xl"
+          />
+          <div className="relative">
             <span
               aria-hidden
-              className="absolute left-[12.5%] right-[12.5%] top-[47px] hidden h-0.5 bg-[#DFA6A6] md:block"
+              className="absolute left-[12.5%] right-[12.5%] top-[22px] hidden h-0.5 rounded-full bg-[#EBC6C6] lg:block"
             />
-            {STEPS.map((step, i) => (
-              <div
-                key={step.key}
-                className="relative flex flex-col items-center gap-1.5"
-              >
-                {(i === 0 || i === 2) && (
+            <ol className="relative grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+              {STEPS.map((step) => (
+                <li
+                  key={step.key}
+                  className="flex items-center gap-3 rounded-xl border border-[#F0CBCB]/60 bg-white/80 p-3 lg:flex-col lg:gap-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:text-center"
+                >
                   <span
-                    aria-hidden
-                    className="absolute left-1/2 top-[47px] h-0.5 w-[calc(100%+1.5rem)] bg-[#DFA6A6] md:hidden"
-                  />
-                )}
-                <StatValue
-                  value={stats.statusCount[step.key] ?? 0}
-                  className="text-xl font-bold text-gray-900"
-                />
-                <span
-                  className={cn(
-                    "relative z-10 flex h-7 w-7 items-center justify-center rounded-full",
-                    step.dot
-                  )}
-                >
-                  <step.icon className="h-4 w-4 text-white" />
-                </span>
-                <span
-                  className={cn(
-                    "rounded-full border px-2 py-0.5 text-center text-[10px] font-semibold",
-                    STATUS_BADGE[step.key]
-                  )}
-                >
-                  {step.label}
-                </span>
-              </div>
-            ))}
+                    className={cn(
+                      "relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border lg:h-11 lg:w-11",
+                      step.tile
+                    )}
+                  >
+                    <step.icon className="h-5 w-5" />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 lg:flex-none lg:items-center lg:gap-0">
+                    <StatValue
+                      value={stats.statusCount[step.key] ?? 0}
+                      className="text-2xl font-bold leading-none tracking-tight text-[#3B2424] lg:mt-2.5 lg:text-3xl"
+                    />
+                    <span
+                      className={cn(
+                        "whitespace-nowrap rounded-full border px-2.5 py-1 text-center text-[11px] font-semibold leading-tight lg:mt-2",
+                        STATUS_BADGE[step.key]
+                      )}
+                    >
+                      {step.label}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
 
       {/* Top products + buyers */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-[#F0CBCB]/60 bg-gradient-to-br from-white via-[#F9E4E4] to-[#F3CFCF] p-5 shadow-sm">
-          <SectionHeading icon={Trophy} title="Buku Terlaris" href="/admin/books" linkLabel="Lihat semua" />
-          {stats.topBooks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada penjualan buku</p>
-          ) : (
-            <ol className="space-y-2 text-sm">
-              {stats.topBooks.map((book) => (
-                <li key={book.id} className="flex items-center gap-2.5">
-                  <ItemThumb image={book.image} title={book.title} size="h-12 w-12" />
-                  <span className="min-w-0 flex-1 truncate text-gray-700">{book.title}</span>
-                  <span className="shrink-0 font-medium whitespace-nowrap text-muted-foreground">
-                    {book.sold} terjual
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <TopListCard
+          icon={Trophy}
+          title="Buku Terlaris"
+          href="/admin/books"
+          tone="rose"
+          isEmpty={stats.topBooks.length === 0}
+          emptyText="Belum ada penjualan buku"
+        >
+          <ol className="divide-y divide-[#F0CBCB]/45">
+            {stats.topBooks.map((book) => (
+              <li key={book.id} className="flex items-center gap-3 py-2.5 first:pt-0.5 last:pb-0">
+                <ItemThumb image={book.image} title={book.title} />
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-medium leading-snug text-[#4A3030]">
+                    {book.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#8A6A6A]">
+                    <span className="font-semibold text-[#B04A4A]">{book.sold}</span> terjual
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </TopListCard>
 
-        <div className="rounded-xl border border-[#F0CBCB]/60 bg-gradient-to-br from-white via-[#F9E4E4] to-[#F3CFCF] p-5 shadow-sm">
-          <SectionHeading icon={ToyBrick} title="Mainan Terlaris" href="/admin/toys" linkLabel="Lihat semua" />
-          {stats.topToys.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada penjualan mainan</p>
-          ) : (
-            <ol className="space-y-2 text-sm">
-              {stats.topToys.map((toy) => (
-                <li key={toy.id} className="flex items-center gap-2.5">
-                  <ItemThumb image={toy.image} title={toy.title} size="h-12 w-12" />
-                  <span className="min-w-0 flex-1 truncate text-gray-700">{toy.title}</span>
-                  <span className="shrink-0 font-medium whitespace-nowrap text-muted-foreground">
-                    {toy.sold} terjual
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        <TopListCard
+          icon={ToyBrick}
+          title="Mainan Terlaris"
+          href="/admin/toys"
+          tone="gold"
+          isEmpty={stats.topToys.length === 0}
+          emptyText="Belum ada penjualan mainan"
+        >
+          <ol className="divide-y divide-[#F0CBCB]/45">
+            {stats.topToys.map((toy) => (
+              <li key={toy.id} className="flex items-center gap-3 py-2.5 first:pt-0.5 last:pb-0">
+                <ItemThumb image={toy.image} title={toy.title} />
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-medium leading-snug text-[#4A3030]">
+                    {toy.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#8A6A6A]">
+                    <span className="font-semibold text-[#B04A4A]">{toy.sold}</span> terjual
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </TopListCard>
 
-        <div className="rounded-xl border border-[#F0CBCB]/60 bg-gradient-to-br from-white via-[#F9E4E4] to-[#F3CFCF] p-5 shadow-sm">
-          <SectionHeading icon={Users} title="Pembeli Terbanyak" href="/admin/buyers" linkLabel="Lihat semua" />
-          {stats.topBuyers.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada transaksi</p>
-          ) : (
-            <ol className="space-y-2 text-sm">
-              {stats.topBuyers.map((buyer, i) => (
-                <li key={buyer.id} className="flex items-center gap-2.5">
-                  <BuyerAvatar name={buyer.name} index={i} />
-                  <span className="min-w-0 flex-1 truncate text-gray-700">{buyer.name}</span>
-                  <span className="shrink-0 font-medium whitespace-nowrap text-muted-foreground">
-                    {buyer.transactions} transaksi
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        <TopListCard
+          icon={Users}
+          title="Pembeli Terbanyak"
+          href="/admin/buyers"
+          tone="blue"
+          isEmpty={stats.topBuyers.length === 0}
+          emptyText="Belum ada transaksi"
+        >
+          <ol className="divide-y divide-[#F0CBCB]/45">
+            {stats.topBuyers.map((buyer, i) => (
+              <li key={buyer.id} className="flex items-center gap-3 py-2.5 first:pt-0.5 last:pb-0">
+                <BuyerAvatar name={buyer.name} index={i} />
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-medium leading-snug text-[#4A3030]">
+                    {buyer.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#8A6A6A]">
+                    <span className="font-semibold text-[#B04A4A]">{buyer.transactions}</span> transaksi
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </TopListCard>
       </section>
       </div>
     </RangeProvider>
