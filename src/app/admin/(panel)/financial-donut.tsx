@@ -37,7 +37,7 @@ export function FinancialDonut({
       return seg;
     });
   return (
-    <svg viewBox="0 0 200 200" className="h-52 w-52 shrink-0 lg:h-64 lg:w-64">
+    <svg viewBox="0 0 200 200" className="h-48 w-48 shrink-0 sm:h-52 sm:w-52 xl:h-56 xl:w-56">
       <circle cx="100" cy="100" r={R} fill="none" stroke="#F6E8E8" strokeWidth="40" />
       {segs.map((s) => (
         <circle
