@@ -1,5 +1,4 @@
 import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import { formatIDR, dateLabel } from "@/lib/format";
 import { PAYMENT_LABEL, etaLabel } from "@/lib/orderOptions";
 
@@ -26,252 +25,483 @@ type OrderPdfDTO = {
   payments?: { amount: number }[];
 };
 
-const RED: [number, number, number] = [220, 38, 38];
-const BRAND: [number, number, number] = [217, 122, 122];
-const DARK: [number, number, number] = [55, 55, 55];
-const BORDER: [number, number, number] = [232, 221, 224];
-const HEAD_BG: [number, number, number] = [239, 169, 181];
+type RGB = [number, number, number];
 
-const ROMANS = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+// Layout is measured in reference pixels (page width 921px) and converted to mm.
+const U = 210 / 921;
+const mm = (px: number) => px * U;
+const PT = 0.352778; // 1pt in mm
+
+const C = {
+  wordmark: [5, 19, 38] as RGB,
+  slate: [71, 85, 105] as RGB,
+  muted: [100, 116, 139] as RGB,
+  summaryLabel: [84, 95, 110] as RGB,
+  body: [55, 65, 81] as RGB,
+  batchBody: [45, 56, 72] as RGB,
+  value: [31, 41, 55] as RGB,
+  headerText: [23, 32, 51] as RGB,
+  headerFill: [240, 245, 248] as RGB,
+  totalFill: [246, 250, 251] as RGB,
+  line: [226, 232, 240] as RGB,
+  tableBorder: [71, 85, 105] as RGB,
+  tableTop: [203, 213, 225] as RGB,
+  bankLine: [203, 213, 225] as RGB,
+  bankLabel: [30, 41, 59] as RGB,
+  holder: [51, 65, 85] as RGB,
+  green: [8, 102, 48] as RGB,
+  footer: [111, 127, 149] as RGB,
+  red: [220, 38, 38] as RGB,
+  amber: [180, 83, 9] as RGB,
+  violet: [109, 40, 217] as RGB,
+};
+
+const STATUS_COLOR: Record<string, RGB> = {
+  LUNAS: C.green,
+  DONE_DP: C.amber,
+  NO_PAYMENT: C.red,
+  REFUNDED: C.violet,
+};
+
+const ROMANS = [
+  "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+  "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
+];
 
 function pembayaranLabel(i: number): string {
   return `Pembayaran ${ROMANS[i] ?? String(i + 2)}`;
 }
 
-type InfoIcon = "invoice" | "user" | "wallet" | "calendar" | "phone" | "shield";
-
-function drawInfoIcon(doc: jsPDF, kind: InfoIcon, x: number, y: number) {
-  doc.setFillColor(...BRAND);
-  doc.roundedRect(x, y, 7, 7, 1.6, 1.6, "F");
-  doc.setFillColor(255, 255, 255);
-  switch (kind) {
-    case "invoice":
-      doc.roundedRect(x + 2, y + 1.4, 3, 4.2, 0.4, 0.4, "F");
-      doc.setDrawColor(...BRAND);
-      doc.setLineWidth(0.3);
-      doc.line(x + 2.6, y + 2.9, x + 4.4, y + 2.9);
-      doc.line(x + 2.6, y + 3.8, x + 4.4, y + 3.8);
-      break;
-    case "user":
-      doc.circle(x + 3.5, y + 2.7, 1.15, "F");
-      doc.roundedRect(x + 1.7, y + 4.1, 3.6, 2.4, 1.2, 1.2, "F");
-      break;
-    case "wallet":
-      doc.roundedRect(x + 1.5, y + 2, 4, 3.2, 0.7, 0.7, "F");
-      doc.setFillColor(...BRAND);
-      doc.circle(x + 4.6, y + 3.6, 0.35, "F");
-      break;
-    case "calendar":
-      doc.roundedRect(x + 1.4, y + 2.2, 4.2, 3.4, 0.5, 0.5, "F");
-      doc.setFillColor(...BRAND);
-      doc.rect(x + 1.4, y + 2.2, 4.2, 0.8, "F");
-      doc.setFillColor(255, 255, 255);
-      doc.rect(x + 2.2, y + 1.3, 0.5, 1.2, "F");
-      doc.rect(x + 4, y + 1.3, 0.5, 1.2, "F");
-      break;
-    case "phone":
-      doc.roundedRect(x + 2.2, y + 1.2, 2.6, 4.6, 0.7, 0.7, "F");
-      doc.setFillColor(...BRAND);
-      doc.circle(x + 3.5, y + 5.1, 0.28, "F");
-      break;
-    case "shield":
-      doc.roundedRect(x + 1.8, y + 1.4, 3.4, 2.6, 0.4, 0.4, "F");
-      doc.triangle(x + 1.8, y + 3.7, x + 5.2, y + 3.7, x + 3.5, y + 5.6, "F");
-      break;
-  }
+function rp(v: number | null | undefined) {
+  return formatIDR(v).replace(/\u00a0/g, " ");
 }
 
-const STATUS_PILL: Record<string, { bg: [number, number, number]; fg: [number, number, number] }> = {
-  LUNAS: { bg: [220, 252, 231], fg: [22, 101, 52] },
-  DONE_DP: { bg: [254, 243, 199], fg: [146, 64, 14] },
-  NO_PAYMENT: { bg: [254, 226, 226], fg: [153, 27, 27] },
-  REFUNDED: { bg: [237, 233, 254], fg: [91, 33, 182] },
+// Page geometry (reference px).
+const LEFT = 64;
+const RIGHT = 858.5;
+const RULE_L = 63.4;
+const RULE_R = 858.2;
+const CONTENT_W = RULE_R - RULE_L;
+const FOOTER_LINE_Y = 1232.8;
+const FOOTER_BASELINE = 1258.73;
+const BLOCK_GAP = 11.55;
+const FIRST_TABLE_TOP = 179.3;
+const CONT_TABLE_TOP = 112;
+const HEADER_H = 27.02;
+const ROW_H = 37.07;
+const BATCH_LEAD = 13.5;
+const TABLE_BOTTOM_LIMIT = 1180;
+const BLOCK_BOTTOM_LIMIT = FOOTER_LINE_Y - 10;
+
+const COL = {
+  idx: 78.5,
+  title: 101,
+  format: 395.7,
+  batch: 431.5,
+  eta: 580,
+  qty: 665,
+  harga: 765.7,
+  subtotal: 852,
 };
+const TITLE_WRAP = mm(263);
+const BATCH_WRAP = mm(138);
 
-export function buildOrderPdf(order: OrderPdfDTO) {
-  const doc = new jsPDF();
-  const margin = 14;
-  const productSubtotal = order.items.reduce((n, it) => n + it.subtotal, 0);
+const INFO_Y = [112.7, 135.7, 158.7];
+const INFO_LABEL_X = 469.2;
+const INFO_LEFT_VAL_X = 192.5;
+const INFO_LEFT_COLON_X = 181.8;
+const INFO_LEFT_MAX = mm(455 - INFO_LEFT_VAL_X);
+const INFO_RIGHT_VAL_X = 597.5;
+const INFO_RIGHT_COLON_X = 587.5;
+const INFO_RIGHT_MAX = mm(856 - INFO_RIGHT_VAL_X);
 
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
+function setFont(doc: jsPDF, size: number, style: "normal" | "bold", color: RGB) {
+  doc.setFont("helvetica", style);
+  doc.setFontSize(size);
+  doc.setTextColor(color[0], color[1], color[2]);
+}
 
-  doc.setFillColor(255, 253, 253);
-  doc.rect(0, 0, pageW, pageH, "F");
+function hline(doc: jsPDF, x1: number, x2: number, y: number, color: RGB, widthPt: number) {
+  doc.setDrawColor(color[0], color[1], color[2]);
+  doc.setLineWidth(widthPt * PT);
+  doc.line(mm(x1), mm(y), mm(x2), mm(y));
+}
 
-  const logo = order.logoBase64;
-  if (logo) {
-    doc.addImage(`data:image/jpeg;base64,${logo}`, "JPEG", margin, 9, 22, 22);
+function vline(doc: jsPDF, x: number, y1: number, y2: number, color: RGB, widthPt: number) {
+  doc.setDrawColor(color[0], color[1], color[2]);
+  doc.setLineWidth(widthPt * PT);
+  doc.line(mm(x), mm(y1), mm(x), mm(y2));
+}
+
+function truncateToWidth(doc: jsPDF, value: string, maxWidthMm: number): string {
+  if (doc.getTextWidth(value) <= maxWidthMm) return value;
+  const ellipsis = "\u2026";
+  const ellipsisW = doc.getTextWidth(ellipsis);
+  let lo = 0;
+  let hi = value.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (doc.getTextWidth(value.slice(0, mid)) + ellipsisW <= maxWidthMm) lo = mid;
+    else hi = mid - 1;
   }
+  return lo > 0 ? value.slice(0, lo).trimEnd() + ellipsis : ellipsis;
+}
 
-  doc.setFontSize(14);
-  doc.setFont("helvetica", "bold");
-  doc.text("Detail Pesanan", pageW - margin, 22, { align: "right" });
+function wrapText(doc: jsPDF, value: string, maxWidthMm: number): string[] {
+  const words = String(value || "\u2014").split(/\s+/).filter(Boolean);
+  if (!words.length) return ["\u2014"];
+  const lines: string[] = [];
+  let line = "";
+  const pushWord = (word: string) => {
+    const cand = line ? `${line} ${word}` : word;
+    if (doc.getTextWidth(cand) <= maxWidthMm) {
+      line = cand;
+      return;
+    }
+    if (line) {
+      lines.push(line);
+      line = "";
+    }
+    if (doc.getTextWidth(word) <= maxWidthMm) {
+      line = word;
+      return;
+    }
+    let chunk = "";
+    for (const ch of word) {
+      if (chunk && doc.getTextWidth(chunk + ch) > maxWidthMm) {
+        lines.push(chunk);
+        chunk = ch;
+      } else {
+        chunk += ch;
+      }
+    }
+    line = chunk;
+  };
+  for (const word of words) pushWord(word);
+  if (line) lines.push(line);
+  return lines.length ? lines : ["\u2014"];
+}
 
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.5);
-  doc.line(margin, 33.5, pageW - margin, 33.5);
+function drawBrand(doc: jsPDF) {
+  setFont(doc, 17.4, "bold", C.wordmark);
+  doc.setCharSpace(-0.77 * PT);
+  doc.text("curatedbyder.", mm(63.0), mm(70.9));
+  doc.setCharSpace(0);
 
-  const CARD_TOP = 38.5;
-  const CARD_H = 28;
-  doc.setFillColor(253, 242, 242);
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(margin, CARD_TOP, pageW - 2 * margin, CARD_H, 3, 3, "FD");
+  setFont(doc, 9.75, "bold", [80, 93, 112]);
+  doc.setCharSpace(0.28 * PT);
+  doc.text("DETAIL PESANAN", mm(852.2), mm(71.3), { align: "right" });
+  doc.setCharSpace(0);
 
-  const xDiv = margin + (pageW - 2 * margin) * 0.52;
-  doc.line(xDiv, CARD_TOP + 3, xDiv, CARD_TOP + CARD_H - 3);
+  hline(doc, RULE_L, RULE_R, 85.17, C.wordmark, 1.45);
+}
 
-  const leftColX = margin + 3;
-  const rightColX = xDiv + 6;
-  const leftValX = leftColX + 36;
-  const rightValX = rightColX + 29;
-  const rowY = (i: number) => CARD_TOP + 7 + i * 9;
-
-  const drawRow = (i: number, colX: number, valX: number, kind: InfoIcon, label: string, value: string) => {
-    const by = rowY(i);
-    drawInfoIcon(doc, kind, colX, by - 5);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...DARK);
-    doc.text(label, colX + 11, by);
-    doc.text(`:  ${value}`, valX, by);
+function drawInfo(doc: jsPDF, order: OrderPdfDTO) {
+  // Missing-value dash is drawn as a small rule: jsPDF's horizontalScale text
+  // state leaks into later text, and the em dash glyph is wider than the reference.
+  const missingDash = (x: number, y: number) => {
+    doc.setFillColor(C.value[0], C.value[1], C.value[2]);
+    doc.rect(mm(x), mm(y - 4.83), mm(9), mm(0.72), "F");
+  };
+  const leftValue = (text: string | null | undefined, size: number, y: number, x = INFO_LEFT_VAL_X) => {
+    if (!text || !text.trim()) return missingDash(x + 0.5, y);
+    setFont(doc, size, "normal", C.value);
+    doc.text(truncateToWidth(doc, text, INFO_LEFT_MAX), mm(x), mm(y));
+  };
+  const rightValue = (
+    text: string | null | undefined,
+    size: number,
+    y: number,
+    x = INFO_RIGHT_VAL_X,
+    cs = 0
+  ) => {
+    if (!text || !text.trim()) return missingDash(x + 0.5, y);
+    setFont(doc, size, "normal", C.value);
+    doc.setCharSpace(cs * PT);
+    doc.text(truncateToWidth(doc, text, INFO_RIGHT_MAX), mm(x), mm(y));
+    doc.setCharSpace(0);
+  };
+  const label = (text: string, x: number, y: number) => {
+    setFont(doc, 8.25, "normal", C.muted);
+    doc.text(text, mm(x), mm(y));
+  };
+  const colon = (x: number, y: number) => {
+    setFont(doc, 8.25, "normal", C.value);
+    doc.text(":", mm(x), mm(y));
   };
 
-  drawRow(0, leftColX, leftValX, "invoice", "Invoice", order.invoiceNumber);
-  drawRow(1, leftColX, leftValX, "user", "Pembeli", order.buyer.name);
+  label("Invoice", 63.2, INFO_Y[0]);
+  colon(INFO_LEFT_COLON_X, INFO_Y[0]);
+  leftValue(order.invoiceNumber, 8.22, INFO_Y[0], 192.3);
 
-  const statusY = rowY(2);
-  drawInfoIcon(doc, "wallet", leftColX, statusY - 5);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...DARK);
-  doc.text("Status Bayar", leftColX + 11, statusY);
+  label("Tanggal", 63.2, INFO_Y[1]);
+  colon(INFO_LEFT_COLON_X, INFO_Y[1]);
+  leftValue(dateLabel(order.soldAt), 8.4, INFO_Y[1], 192.4);
+
+  label("Status Bayar", 63.2, INFO_Y[2]);
+  colon(INFO_LEFT_COLON_X, INFO_Y[2]);
   const stLabel = PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus;
-  const pill = STATUS_PILL[order.paymentStatus] ?? { bg: [234, 234, 234] as [number, number, number], fg: [60, 60, 60] as [number, number, number] };
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  const stW = doc.getTextWidth(stLabel);
-  doc.setFillColor(...pill.bg);
-  doc.roundedRect(leftValX, statusY - 3.4, stW + 4, 5.2, 2.4, 2.4, "F");
-  doc.setTextColor(...pill.fg);
-  doc.text(stLabel, leftValX + 2, statusY);
+  const stColor = STATUS_COLOR[order.paymentStatus] ?? C.slate;
+  setFont(doc, 7.9, "bold", stColor);
+  doc.text(truncateToWidth(doc, stLabel, INFO_LEFT_MAX), mm(INFO_LEFT_VAL_X), mm(INFO_Y[2]));
 
-  drawRow(0, rightColX, rightValX, "calendar", "Tanggal", dateLabel(order.soldAt));
-  drawRow(1, rightColX, rightValX, "phone", "No HP", order.buyer.phone || "—");
-  drawRow(2, rightColX, rightValX, "shield", "No Resi", order.trackingNumber || "--");
+  label("Pembeli", INFO_LABEL_X, INFO_Y[0]);
+  colon(INFO_RIGHT_COLON_X, INFO_Y[0]);
+  rightValue(order.buyer.name, 8.4, INFO_Y[0]);
 
-  autoTable(doc, {
-    startY: CARD_TOP + CARD_H + 8,
-    head: [["#", "Nama Produk", "Format", "Batch", "ETA", "Qty", "Harga", "Subtotal"]],
-    body: order.items.map((it, i) => [
-      String(i + 1),
-      it.title,
-      it.formats.length ? it.formats.join(", ") : "—",
-      it.batchName ?? "—",
-      etaLabel(it.eta),
-      String(it.quantity),
-      formatIDR(it.unitPrice),
-      formatIDR(it.subtotal),
-    ]),
-    foot: [
-      [{ content: "Subtotal Produk", colSpan: 7, styles: { halign: "right" } }, formatIDR(productSubtotal)],
-      [{ content: "Ongkos Kirim", colSpan: 7, styles: { halign: "right" } }, order.shippingCost != null ? formatIDR(order.shippingCost) : "—"],
-      [{ content: "Total", colSpan: 7, styles: { halign: "right" } }, formatIDR(order.total)],
-      [{ content: "", colSpan: 8 }],
-      [{ content: "DP", colSpan: 7, styles: { halign: "right" } }, formatIDR(order.dp ?? 0)],
-      ...(order.payments ?? []).map((p, i) => [
-        { content: pembayaranLabel(i), colSpan: 7, styles: { halign: "right" as const } },
-        formatIDR(p.amount),
-      ]),
-      [
-        { content: "Sisa Tagihan", colSpan: 7, styles: { halign: "right", textColor: RED } },
-        { content: formatIDR(order.remaining ?? 0), styles: { halign: "right", textColor: RED } },
-      ],
-    ],
-    styles: { fontSize: 9, cellPadding: 2, lineColor: BORDER, lineWidth: 0.1 },
-    headStyles: { fillColor: HEAD_BG, lineColor: BORDER, lineWidth: 0.1 },
-    footStyles: {
-      fillColor: [255, 241, 238],
-      fontStyle: "bold",
-      halign: "right",
-      textColor: [0, 0, 0],
-      lineColor: BORDER,
-      lineWidth: 0.1,
-    },
-    columnStyles: {
-      0: { cellWidth: 8 },
-      2: { cellWidth: 16 },
-      3: { cellWidth: 18 },
-      4: { cellWidth: 17 },
-      5: { cellWidth: 9, halign: "center" },
-      6: { cellWidth: 23, halign: "right" },
-      7: { cellWidth: 27, halign: "right" },
-    },
-    theme: "grid",
+  label("No HP", INFO_LABEL_X, INFO_Y[1]);
+  colon(INFO_RIGHT_COLON_X, INFO_Y[1]);
+  rightValue(order.buyer.phone, 8.5, INFO_Y[1] + 0.55, 597.8, 0.05);
+
+  label("No Resi", INFO_LABEL_X, INFO_Y[2]);
+  colon(INFO_RIGHT_COLON_X, INFO_Y[2]);
+  rightValue(order.trackingNumber, 8.25, INFO_Y[2]);
+}
+
+function drawTableHeader(doc: jsPDF, top: number) {
+  doc.setFillColor(C.headerFill[0], C.headerFill[1], C.headerFill[2]);
+  doc.rect(mm(RULE_L), mm(top), mm(CONTENT_W), mm(HEADER_H), "F");
+  hline(doc, RULE_L, RULE_R, top, C.tableTop, 0.68);
+  hline(doc, RULE_L, RULE_R, top + HEADER_H, C.tableBorder, 1.0);
+
+  const y = top + 16.78;
+  setFont(doc, 7.25, "bold", C.headerText);
+  doc.text("#", mm(COL.idx + 0.6), mm(y), { align: "center" });
+  doc.text("NAMA PRODUK", mm(COL.title), mm(y));
+  doc.text("FORMAT", mm(COL.format), mm(y), { align: "center" });
+  doc.text("BATCH", mm(COL.batch), mm(y));
+  doc.text("ETA", mm(COL.eta - 0.4), mm(y));
+  doc.text("QTY", mm(COL.qty), mm(y), { align: "center" });
+  doc.text("HARGA", mm(COL.harga), mm(y), { align: "right" });
+  setFont(doc, 7.1, "bold", C.headerText);
+  doc.text("SUBTOTAL", mm(COL.subtotal), mm(y), { align: "right" });
+}
+
+function itemMetrics(doc: jsPDF, item: OrderPdfDTO["items"][number]) {
+  setFont(doc, 7.8, "normal", C.body);
+  const titleLines = wrapText(doc, item.title, TITLE_WRAP);
+  setFont(doc, 6.85, "normal", C.batchBody);
+  const batchLines = wrapText(doc, item.batchName?.trim() || "\u2014", BATCH_WRAP);
+  const height = Math.max(
+    ROW_H + (titleLines.length - 1) * 1.75,
+    15 + (titleLines.length - 1) * 15 + 8.33,
+    15 + (batchLines.length - 1) * BATCH_LEAD + 8.33
+  );
+  return { titleLines, batchLines, height };
+}
+
+function drawItemRow(
+  doc: jsPDF,
+  item: OrderPdfDTO["items"][number],
+  index: number,
+  top: number,
+  height: number,
+  titleLines: string[],
+  batchLines: string[]
+) {
+  const base = top + 14.45;
+
+  setFont(doc, 7.5, "normal", C.body);
+  doc.text(String(index + 1), mm(COL.idx), mm(base), { align: "center" });
+
+  setFont(doc, 7.8, "normal", C.body);
+  titleLines.forEach((line, i) => doc.text(line, mm(COL.title), mm(base + i * 15)));
+
+  setFont(doc, 7.5, "normal", C.body);
+  const format = item.formats.length ? item.formats.join(", ") : "\u2014";
+  doc.text(format, mm(COL.format), mm(base), { align: "center" });
+
+  setFont(doc, 6.85, "normal", C.batchBody);
+  batchLines.forEach((line, i) => doc.text(line, mm(COL.batch), mm(base + i * BATCH_LEAD)));
+
+  setFont(doc, 7.8, "normal", C.body);
+  doc.text(etaLabel(item.eta), mm(COL.eta), mm(base));
+  doc.text(String(item.quantity), mm(COL.qty), mm(base), { align: "center" });
+  doc.text(rp(item.unitPrice), mm(COL.harga), mm(base), { align: "right" });
+  doc.text(rp(item.subtotal), mm(COL.subtotal), mm(base), { align: "right" });
+
+  hline(doc, RULE_L, RULE_R, top + height, C.line, 0.63);
+}
+
+type SummaryRow = {
+  label: string;
+  value: string;
+  kind: "normal" | "total" | "sisa";
+  color?: RGB;
+  height?: number;
+};
+
+function summaryRowHeight(row: SummaryRow) {
+  if (row.height != null) return row.height;
+  if (row.kind === "total") return 36.93;
+  if (row.kind === "sisa") return 30;
+  return 29;
+}
+
+function drawBank(doc: jsPDF, top: number) {
+  setFont(doc, 8, "bold", [8, 16, 36]);
+  doc.text("Transfer hanya melalui rekening:", mm(LEFT - 1), mm(top + 13.15));
+
+  const boxTop = top + 24.46;
+  const rowH = 29;
+  const boxBottom = boxTop + rowH * 2;
+  const colX = [64.3, 191.0, 352.8, 489.8];
+
+  // Column 1 is filled, columns 2/3 stay white.
+  doc.setFillColor(C.totalFill[0], C.totalFill[1], C.totalFill[2]);
+  doc.rect(mm(colX[0]), mm(boxTop), mm(colX[1] - colX[0]), mm(rowH * 2), "F");
+
+  doc.setDrawColor(C.bankLine[0], C.bankLine[1], C.bankLine[2]);
+  doc.setLineWidth(0.78 * PT);
+  doc.rect(mm(colX[0]), mm(boxTop), mm(colX[3] - colX[0]), mm(rowH * 2), "S");
+  hline(doc, colX[0], colX[3], boxTop + rowH, C.bankLine, 0.78);
+  vline(doc, colX[1], boxTop, boxBottom, C.bankLine, 0.78);
+  vline(doc, colX[2], boxTop, boxBottom, C.bankLine, 0.78);
+
+  const banks = [
+    ["BANK BCA", "8990789330", "Adera Nurul"],
+    ["BANK JAGO", "103600160006", "Adera Nurul"],
+  ];
+  banks.forEach(([bank, account, holder], i) => {
+    const rowTop = boxTop + rowH * i;
+    setFont(doc, 7.8, "bold", C.bankLabel);
+    doc.text(bank, mm(71.2), mm(rowTop + 17.25));
+    setFont(doc, 8, "bold", C.bankLabel);
+    doc.setCharSpace(0.87 * PT);
+    doc.text(account, mm(colX[1] + 9), mm(rowTop + 17.28));
+    doc.setCharSpace(0);
+    setFont(doc, 8.4, "normal", C.holder);
+    doc.text(holder, mm(361.0), mm(rowTop + 18.23));
   });
 
-  let bankY =
-    (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
-  if (bankY + 17.5 > pageH - 14) {
-    doc.addPage();
-    doc.setFillColor(255, 253, 253);
-    doc.rect(0, 0, pageW, pageH, "F");
-    bankY = 26;
+  return boxBottom - top;
+}
+
+function drawSummaryRow(doc: jsPDF, row: SummaryRow, top: number) {
+  const h = summaryRowHeight(row);
+  const panelX = 507.5;
+  const labelX = 516;
+  const valueX = 851;
+
+  if (row.kind === "total") {
+    doc.setFillColor(C.totalFill[0], C.totalFill[1], C.totalFill[2]);
+    doc.rect(mm(panelX), mm(top + 0.5), mm(RIGHT - panelX), mm(h - 0.5), "F");
+    hline(doc, panelX, RIGHT, top, C.line, 0.63);
+    const y = top + 23.41;
+    setFont(doc, 10.5, "bold", C.bankLabel);
+    doc.setCharSpace(-0.43 * PT);
+    doc.text(row.label, mm(labelX), mm(y));
+    doc.setCharSpace(0);
+    doc.text(row.value, mm(valueX), mm(y), { align: "right" });
+    hline(doc, panelX, RIGHT, top + h, C.tableBorder, 0.8);
+    return;
   }
 
-  const CARD2_TOP = bankY - 5.5;
-  const CARD_H2 = 22.5;
-  doc.setFillColor(253, 242, 242);
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(margin, CARD2_TOP, pageW - 2 * margin, CARD_H2, 3, 3, "FD");
+  if (row.kind === "sisa") {
+    const y = top + 20.11;
+    const color = row.color ?? C.green;
+    setFont(doc, 7.9, "bold", color);
+    doc.text(row.label, mm(labelX), mm(y));
+    doc.text(row.value, mm(valueX), mm(y), { align: "right" });
+    return;
+  }
 
-  const cx = margin + 8.5;
-  const cy = CARD2_TOP + CARD_H2 / 2 - 2;
-  doc.setFillColor(217, 122, 122);
-  doc.circle(cx, cy, 4.5, "F");
-  doc.setFillColor(255, 255, 255);
-  doc.triangle(cx - 3.75, cy - 1.05, cx, cy - 3.3, cx + 3.75, cy - 1.05, "F");
-  doc.rect(cx - 2.55, cy - 0.45, 0.85, 2.55, "F");
-  doc.rect(cx - 0.42, cy - 0.45, 0.85, 2.55, "F");
-  doc.rect(cx + 1.72, cy - 0.45, 0.85, 2.55, "F");
-  doc.rect(cx - 3.75, cy + 2.4, 7.5, 0.9, "F");
+  const y = top + 18.08;
+  setFont(doc, 8.35, "normal", C.summaryLabel);
+  doc.text(row.label, mm(labelX), mm(y));
+  setFont(doc, 8.35, "normal", C.value);
+  doc.text(row.value, mm(valueX), mm(y), { align: "right" });
+  hline(doc, panelX, RIGHT, top + h, C.line, 0.63);
+}
 
-  const MAROON: [number, number, number] = [154, 61, 61];
-  const textX = margin + 17;
+export function buildOrderPdf(order: OrderPdfDTO) {
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  const productSubtotal = order.items.reduce((n, it) => n + it.subtotal, 0);
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(...MAROON);
-  doc.text("Transfer hanya melalui rekening :", textX, bankY);
+  // Page 1
+  drawBrand(doc);
+  drawInfo(doc, order);
+  drawTableHeader(doc, FIRST_TABLE_TOP);
+  let rowTop = FIRST_TABLE_TOP + HEADER_H;
 
-  doc.setFontSize(9.5);
-  doc.text("BANK BCA", textX, bankY + 7);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...DARK);
-  doc.text("8990789330", textX + 27, bankY + 7);
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(8.5);
-  doc.text("Adera Nurul", textX + 57, bankY + 7);
+  const items = order.items;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const { titleLines, batchLines, height } = itemMetrics(doc, item);
+    if (rowTop + height > TABLE_BOTTOM_LIMIT) {
+      hline(doc, RULE_L, RULE_R, rowTop, C.tableBorder, 1.0);
+      doc.addPage();
+      drawBrand(doc);
+      drawTableHeader(doc, CONT_TABLE_TOP);
+      rowTop = CONT_TABLE_TOP + HEADER_H;
+    }
+    drawItemRow(doc, item, i, rowTop, height, titleLines, batchLines);
+    rowTop += height;
+  }
+  hline(doc, RULE_L, RULE_R, rowTop, C.tableBorder, 1.0);
+  const tableBottom = rowTop;
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...MAROON);
-  doc.text("BANK JAGO", textX, bankY + 13.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...DARK);
-  doc.text("103600160006", textX + 27, bankY + 13.5);
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(8.5);
-  doc.text("Adera Nurul", textX + 57, bankY + 13.5);
+  // Bottom block (bank + summary), kept together when possible.
+  const payments = order.payments ?? [];
+  const remaining = order.remaining ?? 0;
+  const summaryRows: SummaryRow[] = [
+    { label: "Subtotal Produk", value: rp(productSubtotal), kind: "normal", height: 29.03 },
+    {
+      label: "Ongkos Kirim",
+      value: order.shippingCost != null ? rp(order.shippingCost) : "\u2014",
+      kind: "normal",
+    },
+    { label: "Total", value: rp(order.total), kind: "total" },
+    { label: "DP", value: rp(order.dp ?? 0), kind: "normal" },
+    ...payments.map((p, i) => ({
+      label: pembayaranLabel(i),
+      value: rp(p.amount),
+      kind: "normal" as const,
+    })),
+    {
+      label: "Sisa Tagihan",
+      value: rp(order.remaining ?? 0),
+      kind: "sisa" as const,
+      color: remaining <= 0 ? C.green : C.red,
+    },
+  ];
+  const summaryHeight = summaryRows.reduce((n, r) => n + summaryRowHeight(r), 0);
+  const BANK_HEIGHT = 82.5;
+  const blockHeight = Math.max(BANK_HEIGHT, summaryHeight);
 
-  doc.setFillColor(235, 235, 235);
-  doc.rect(0, pageH - 12, pageW, 12, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(217, 122, 122);
-  doc.text("curatedbyder.store", pageW / 2, pageH - 4.5, { align: "center" });
+  let blockTop = tableBottom + BLOCK_GAP;
+  if (blockTop + blockHeight > BLOCK_BOTTOM_LIMIT) {
+    doc.addPage();
+    drawBrand(doc);
+    blockTop = CONT_TABLE_TOP;
+  }
+
+  drawBank(doc, blockTop);
+
+  let sumTop = blockTop;
+  let firstOnPage = true;
+  for (const row of summaryRows) {
+    const h = summaryRowHeight(row);
+    if (sumTop + h > BLOCK_BOTTOM_LIMIT && !firstOnPage) {
+      doc.addPage();
+      drawBrand(doc);
+      sumTop = CONT_TABLE_TOP;
+      firstOnPage = true;
+    }
+    drawSummaryRow(doc, row, sumTop);
+    sumTop += h;
+    firstOnPage = false;
+  }
+
+  // Footer on every page (Page X of Y requires the final page count).
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    hline(doc, RULE_L, RULE_R, FOOTER_LINE_Y, C.line, 0.75);
+    setFont(doc, 7.9, "normal", C.footer);
+    doc.text("curatedbyder.store", mm(63.3), mm(FOOTER_BASELINE));
+    doc.text(`Page ${p} of ${totalPages}`, mm(RIGHT), mm(FOOTER_BASELINE), { align: "right" });
+  }
 
   return doc;
 }
