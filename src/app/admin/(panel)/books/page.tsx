@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/session";
 import Image from "next/image";
+import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -12,12 +13,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Banknote,
   BookOpen,
   Building2,
   CircleCheckBig,
   Clock,
+  FileSpreadsheet,
   ImageIcon,
   Package,
   PackageCheck,
@@ -602,7 +605,7 @@ export default async function AdminBooksPage({
 
   return (
     <div className="space-y-4 px-2 md:px-6 [--border:0_55%_87%] [--input:0_55%_87%]">
-      <div className="flex items-start justify-between gap-3 rounded-xl border border-[#F3CFCF] bg-gradient-to-br from-[#FDF0F0] to-[#F9DEDE] p-4 shadow-sm md:border-0 md:bg-none md:p-0 md:shadow-none">
+      <div className="flex flex-col gap-3 rounded-xl border border-[#F3CFCF] bg-gradient-to-br from-[#FDF0F0] to-[#F9DEDE] p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between md:border-0 md:bg-none md:p-0 md:shadow-none">
         <div>
           <h2 className="flex items-center gap-2 text-2xl font-bold">
             <BookOpen className="h-6 w-6 text-[#D97A7A]" />
@@ -612,13 +615,24 @@ export default async function AdminBooksPage({
             Kelola koleksi buku di CuratedByDer. Tambah, ubah, atau hapus buku dengan mudah.
           </p>
         </div>
-        <NavActionButton
-          href="/admin/books/new"
-          icon={<Plus className="h-4 w-4" />}
-          className="h-9 shrink-0 gap-1.5 rounded-md bg-[#D97A7A] px-3 text-sm font-semibold text-white shadow-sm hover:bg-[#c9686b] hover:text-white sm:h-11 sm:gap-2 sm:px-5 sm:text-[15px]"
-        >
-          Tambah Buku
-        </NavActionButton>
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          <NavActionButton
+            href="/admin/books/new"
+            icon={<Plus className="h-4 w-4" />}
+            className="h-9 w-full shrink-0 gap-1.5 rounded-md bg-[#D97A7A] px-3 text-sm font-semibold text-white shadow-sm hover:bg-[#c9686b] hover:text-white sm:h-11 sm:w-auto sm:gap-2 sm:px-5 sm:text-[15px]"
+          >
+            Tambah Buku
+          </NavActionButton>
+          <Button
+            asChild
+            className="h-9 w-full border border-[#0B8043] bg-[#0B8043] px-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#096B38] hover:text-white sm:h-11 sm:w-auto sm:px-5 sm:text-[15px]"
+          >
+            <Link href="/admin/books/sheets">
+              <FileSpreadsheet className="h-4 w-4" />
+              Sheets Buku
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <Suspense fallback={<ListLoader compact label="Memuat ringkasan..." />}>
