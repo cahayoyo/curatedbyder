@@ -620,7 +620,7 @@ export function BookSheet({ existingTitles }: { existingTitles: string[] }) {
                                 <div
                                   role="group"
                                   aria-label={`Format baris ${rowNumber}`}
-                                  className="flex items-center gap-1"
+                                  className="flex w-full items-center justify-center gap-1"
                                 >
                                   {FORMATS.map((format) => {
                                     const checked = selectedFormats.includes(format.value);
