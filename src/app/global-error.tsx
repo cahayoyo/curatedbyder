@@ -1,11 +1,20 @@
 "use client";
 
+import { useEffect } from "react";
+import { captureException } from "@/lib/posthog";
+
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error(error);
+    captureException(error, { digest: error.digest, boundary: "global_error" });
+  }, [error]);
+
   return (
     <html lang="id">
       <body

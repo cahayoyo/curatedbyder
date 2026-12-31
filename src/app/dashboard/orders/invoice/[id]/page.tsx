@@ -21,6 +21,7 @@ import { withBuyer } from "@/lib/rls";
 import { buyerOrderInclude, toBuyerOrderDTO } from "@/lib/orderDto";
 import { BuyerShell } from "@/components/BuyerShell";
 import { CopyResi } from "@/components/BuyerTabs";
+import { TrackEventOnMount } from "@/components/TrackEventOnMount";
 import { FORMAT_BADGE, PAYMENT_BADGE, PAYMENT_LABEL } from "@/lib/orderOptions";
 import { dateShortLabel, formatIDR, timeShortLabel } from "@/lib/format";
 
@@ -136,6 +137,10 @@ export default async function InvoiceDetailPage({
 
   return (
     <BuyerShell>
+      <TrackEventOnMount
+        event="buyer_order_viewed"
+        properties={{ payment_status: dto.paymentStatus, item_count: dto.items.length }}
+      />
       <div className="space-y-4 px-2 md:px-6">
         <p className="hidden items-center gap-1 text-xs text-muted-foreground md:flex">
           <Link href="/dashboard/orders" className="transition-colors hover:text-[#D97A7A]">

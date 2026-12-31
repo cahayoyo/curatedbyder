@@ -18,6 +18,7 @@ import { BuyerShell } from "@/components/BuyerShell";
 import { PAYMENT_BADGE, PAYMENT_LABEL } from "@/lib/orderOptions";
 import { dateLabel, dateShortLabel, formatIDR, timeShortLabel } from "@/lib/format";
 import { ADMIN_WA, waLink } from "@/lib/wa";
+import { PaymentContactButton } from "@/components/dashboard/PaymentContactButton";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -224,15 +225,15 @@ export default async function PaymentDetailPage({
               Download Invoice
             </a>
             {waHref && (
-              <a
+              <PaymentContactButton
                 href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
+                paymentStatus={dto.paymentStatus}
+                remaining={dto.remaining}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1ebe57]"
               >
                 <MessageCircle className="h-4 w-4" />
                 Hubungi Admin
-              </a>
+              </PaymentContactButton>
             )}
           </div>
         </div>

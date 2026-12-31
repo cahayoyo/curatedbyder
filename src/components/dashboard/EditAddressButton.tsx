@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { useSuccessModal } from "@/components/SuccessModal";
 import { updateMyAddress } from "@/server/actions/profile";
+import { capture } from "@/lib/posthog";
 import { Loader2, MapPin, Save } from "lucide-react";
 
 export function EditAddressButton({ contact }: { contact: string | null }) {
@@ -35,6 +36,7 @@ export function EditAddressButton({ contact }: { contact: string | null }) {
         }
         setOpen(false);
         success("Alamat berhasil diperbarui!");
+        capture("buyer_address_updated", { has_address: Boolean(value.trim()) });
         router.refresh();
       } catch (err) {
         error(err instanceof Error ? err.message : "Gagal menyimpan alamat");
