@@ -585,7 +585,7 @@ export default async function AdminOrdersPage({
             </NavActionButton>
             <Button
               asChild
-              className="h-9 w-full border border-[#0F9D58] bg-[#0F9D58] px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#0B8043] hover:text-white sm:w-40"
+              className="h-9 w-full border border-[#0B8043] bg-[#0B8043] px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#096B38] hover:text-white sm:w-40"
             >
               <Link href="/admin/orders/sheets">
                 <FileSpreadsheet className="h-4 w-4" />

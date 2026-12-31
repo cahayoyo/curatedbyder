@@ -15,10 +15,29 @@ import { createPortal } from "react-dom";
 import { ArrowUpRight, Check, ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+export type SheetSuggestionTone = "green" | "amber";
+
 export type SheetSuggestionOption = {
   value: string;
   hint?: string;
   key?: string;
+  tone?: SheetSuggestionTone;
+};
+
+const OPTION_TONE: Record<
+  SheetSuggestionTone,
+  { idle: string; active: string; hint: string }
+> = {
+  green: {
+    idle: "bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
+    active: "bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-300",
+    hint: "bg-white/70 text-emerald-800",
+  },
+  amber: {
+    idle: "bg-amber-50 text-amber-900 hover:bg-amber-100",
+    active: "bg-amber-100 text-amber-950 ring-1 ring-inset ring-amber-300",
+    hint: "bg-white/70 text-amber-800",
+  },
 };
 
 export type SheetSuggestionEmptyAction = {
@@ -80,6 +99,11 @@ export function SheetSuggestionInput({
   const [rect, setRect] = useState<PopupRect | null>(null);
 
   const hasOptions = !!options && options.length > 0;
+  const selectedTone = hasOptions
+    ? options?.find(
+        (option) => option.tone && (option.value === value || option.hint === value)
+      )?.tone ?? null
+    : null;
   const query = value.trim().toLowerCase();
   const filtered = useMemo(() => {
     if (!options) return [];
@@ -274,6 +298,8 @@ export function SheetSuggestionInput({
           "h-9 w-full rounded-none border-0 bg-transparent text-center text-sm text-gray-900 outline-none ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-[#0F9D58]",
           hasOptions ? "pl-6 pr-6" : "px-2",
           numeric && "tabular-nums",
+          selectedTone === "green" && "bg-emerald-50 font-semibold text-emerald-800",
+          selectedTone === "amber" && "bg-amber-50 font-semibold text-amber-900",
           hasError && "bg-red-50 text-red-900 ring-1 ring-red-400 focus:ring-red-500"
         )}
       />
@@ -296,7 +322,13 @@ export function SheetSuggestionInput({
               inputRef.current?.focus();
             }
           }}
-          className="absolute right-0.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-[#E6F4EA] hover:text-[#0B6B3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F9D58] disabled:pointer-events-none disabled:opacity-40"
+          className={cn(
+            "absolute right-0.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-[#E6F4EA] hover:text-[#0B6B3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F9D58] disabled:pointer-events-none disabled:opacity-40",
+            selectedTone === "green" &&
+              "text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800",
+            selectedTone === "amber" &&
+              "text-amber-700 hover:bg-amber-100 hover:text-amber-800"
+          )}
         >
           <ChevronDown
             className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
@@ -347,7 +379,7 @@ export function SheetSuggestionInput({
                           />
                           <span className="min-w-0 flex-1 truncate">{action.label}</span>
                           <ArrowUpRight
-                            className="h-3.5 w-3.5 shrink-0 text-gray-400"
+                            className="h-3.5 w-3.5 shrink-0 text-gray-500"
                             aria-hidden="true"
                           />
                         </Link>
@@ -359,6 +391,7 @@ export function SheetSuggestionInput({
                 filtered.map((option, index) => {
                   const selected = option.value === value;
                   const active = index === activeIndex;
+                  const tone = option.tone ? OPTION_TONE[option.tone] : null;
                   return (
                     <li key={option.key ?? `${option.value}-${index}`} role="presentation">
                       <button
@@ -372,19 +405,34 @@ export function SheetSuggestionInput({
                         onClick={() => selectOption(option.value)}
                         className={cn(
                           "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors",
-                          active || selected
-                            ? "bg-[#E6F4EA] text-[#0B6B3A]"
-                            : "text-gray-800 hover:bg-[#F1F3F4]"
+                          tone
+                            ? active || selected
+                              ? tone.active
+                              : tone.idle
+                            : active || selected
+                              ? "bg-[#E6F4EA] text-[#0B6B3A]"
+                              : "text-gray-800 hover:bg-[#F1F3F4]"
                         )}
                       >
                         {selected ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-[#0F9D58]" aria-hidden="true" />
+                          <Check
+                            className={cn(
+                              "h-3.5 w-3.5 shrink-0",
+                              tone ? "text-current" : "text-[#0F9D58]"
+                            )}
+                            aria-hidden="true"
+                          />
                         ) : (
                           <span className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         )}
                         <span className="min-w-0 flex-1 truncate">{option.value}</span>
                         {option.hint && (
-                          <span className="shrink-0 rounded-full bg-black/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                              tone ? tone.hint : "bg-black/[0.04] text-gray-600"
+                            )}
+                          >
                             {option.hint}
                           </span>
                         )}

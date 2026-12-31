@@ -13,6 +13,7 @@ import {
   updateStoreSettings,
 } from "@/server/actions/settings";
 import type { StoreSettings } from "@/lib/store-settings";
+import { capture } from "@/lib/posthog";
 
 const FIELDS: { key: keyof StoreSettings; label: string; hint: string }[] = [
   { key: "fixedCost", label: "Biaya Tetap (Rp)", hint: "Contoh: 22000" },
@@ -53,6 +54,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
           return;
         }
         success("Pengaturan berhasil disimpan!");
+        capture("store_settings_updated");
         router.refresh();
       } catch (err) {
         error(err instanceof Error ? err.message : "Gagal menyimpan pengaturan");
@@ -140,6 +142,8 @@ export function CatalogVisibilityList({
           setRows((rs) =>
             rs.map((r) => (r.id === item.id ? { ...r, showOnDashboard: !next } : r))
           );
+        } else {
+          capture("dashboard_visibility_toggled", { item_kind: kind, visible: next });
         }
       } catch (err) {
         error(err instanceof Error ? err.message : "Gagal mengubah visibilitas");
