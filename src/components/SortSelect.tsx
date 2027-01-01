@@ -44,16 +44,20 @@ export function SortSelect({
       <SelectTrigger
         aria-label="Urutkan"
         disabled={isPending}
-        className={cn("h-9 w-auto shrink-0 gap-1.5 border-[#F0CBCB] bg-white", isPending && "cursor-wait opacity-70", className)}
+        className={cn(
+          "h-10 w-auto shrink-0 gap-1.5 rounded-full border-[#DCEEFB] bg-[#F0F8FF] px-3 text-xs font-semibold text-[#2B6A96] hover:bg-[#E3F2FC] hover:text-[#2B6A96] focus:ring-[#2B8AC6]/40 md:px-4",
+          isPending && "cursor-wait opacity-70",
+          className
+        )}
       >
         {isPending ? (
-          <Loader2 className="h-4 w-4 animate-spin text-[#D97A7A]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#2B8AC6]" />
         ) : (
-          <ArrowUpDown className="h-3.5 w-3.5 text-[#B85C5C]" />
+          <ArrowUpDown className="h-3.5 w-3.5 text-[#2B8AC6]" />
         )}
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="bg-white">
+      <SelectContent className="rounded-2xl border-[#DCEEFB] bg-white">
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}
