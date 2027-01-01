@@ -84,12 +84,16 @@ export function BuyerFilter({
         type="button"
         onClick={toggleOpen}
         disabled={pending}
-        className="h-9 w-full gap-1.5 rounded-lg border-0 bg-[#FBE6E6] px-3 text-xs font-semibold text-black/80 shadow-none transition-colors hover:bg-[#F6D5D5] hover:text-black"
+        className="h-10 w-full gap-1.5 rounded-full border border-[#FFE0E6] bg-[#FFF4F6] px-3 text-xs font-semibold text-[#A35563] shadow-none transition-colors hover:bg-[#FFE9EE] hover:text-[#A35563] md:px-4"
       >
-        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <SlidersHorizontal className="h-3.5 w-3.5" />}
+        {pending ? (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#D9647A]" />
+        ) : (
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#D9647A]" />
+        )}
         Filter
         {activeCount > 0 && (
-          <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FED6D6] px-1 text-[10px] font-bold text-[#B04A4A]">
+          <span className="ml-1 inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#B35663] px-1 text-[10px] font-bold text-white">
             {activeCount}
           </span>
         )}
@@ -99,28 +103,27 @@ export function BuyerFilter({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
-            className="absolute left-0 top-full z-50 mt-1 max-h-[70vh] w-80 overflow-y-auto rounded-lg border border-black p-3 shadow-md md:left-1/2 md:w-96 md:-translate-x-1/2"
-            style={{ backgroundColor: "#F6F1E7" }}
+            className="absolute left-0 top-full z-[60] mt-1 max-h-[70vh] w-[min(20rem,calc(100vw-4rem))] overflow-y-auto rounded-2xl border border-[#FFE0E6] bg-[#FFFDFB] p-3 shadow-[0_16px_36px_-26px_rgba(130,85,85,0.55)] md:left-1/2 md:w-96 md:-translate-x-1/2"
           >
-            <p className="mb-2 text-sm font-semibold">Status Pembayaran</p>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+            <p className="mb-2 text-sm font-semibold text-[#3B2A2A]">Status Pembayaran</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-[#5B4646]">
               {PAYMENT_STATUSES.map((opt) => (
-                <label key={opt.value} className="flex cursor-pointer items-center gap-1.5">
+                <label key={opt.value} className="flex min-w-0 cursor-pointer items-center gap-1.5">
                   <input
                     type="checkbox"
                     checked={paymentStatus.includes(opt.value)}
                     onChange={() => togglePayment(opt.value)}
                     disabled={pending}
-                    className="h-4 w-4 accent-[#D97A7A]"
+                    className="h-4 w-4 shrink-0 accent-[#D9647A]"
                   />
-                  {opt.label}
+                  <span className="min-w-0 break-words">{opt.label}</span>
                 </label>
               ))}
             </div>
 
-            <div className="my-3 h-px w-full bg-black/15" />
+            <div className="my-3 h-px w-full bg-[#FFE8E2]" />
 
-            <p className="mb-2 text-sm font-semibold">Status Pesanan</p>
+            <p className="mb-2 text-sm font-semibold text-[#3B2A2A]">Status Pesanan</p>
             <select
               value={status}
               onChange={(e) => {
@@ -128,7 +131,7 @@ export function BuyerFilter({
                 pushSingle("status", e.target.value);
               }}
               disabled={pending}
-              className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+              className="h-10 w-full rounded-xl border border-[#FFE0E6] bg-white px-3 text-sm text-[#3B2A2A]"
             >
               <option value="">Semua Status</option>
               {ITEM_STATUSES.map((opt) => (
@@ -138,9 +141,9 @@ export function BuyerFilter({
               ))}
             </select>
 
-            <div className="my-3 h-px w-full bg-black/15" />
+            <div className="my-3 h-px w-full bg-[#FFE8E2]" />
 
-            <p className="mb-2 text-sm font-semibold">Batch</p>
+            <p className="mb-2 text-sm font-semibold text-[#3B2A2A]">Batch</p>
             <select
               value={batch}
               onChange={(e) => {
@@ -148,7 +151,7 @@ export function BuyerFilter({
                 pushSingle("batch", e.target.value);
               }}
               disabled={pending}
-              className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+              className="h-10 w-full rounded-xl border border-[#FFE0E6] bg-white px-3 text-sm text-[#3B2A2A]"
             >
               <option value="">Semua Batch</option>
               {batches.map((b) => (
@@ -158,13 +161,13 @@ export function BuyerFilter({
               ))}
             </select>
 
-            <div className="my-3 h-px w-full bg-black/15" />
+            <div className="my-3 h-px w-full bg-[#FFE8E2]" />
 
             <Button
               type="button"
               onClick={reset}
               disabled={pending}
-              className="h-9 w-full border border-input bg-black px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#D97A7A] hover:text-white"
+              className="h-10 w-full rounded-full bg-[#B35663] px-3 text-xs font-bold text-white shadow-[0_10px_22px_-14px_rgba(179,86,99,0.95)] transition-colors hover:bg-[#9E4754] hover:text-white"
             >
               Reset Filter
             </Button>

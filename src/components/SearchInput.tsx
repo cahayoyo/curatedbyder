@@ -4,18 +4,21 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export function SearchInput({
   basePath,
   placeholder,
   placeholderClassName = "",
   inputClassName = "",
+  className = "",
   paramKey = "q",
 }: {
   basePath: string;
   placeholder: string;
   placeholderClassName?: string;
   inputClassName?: string;
+  className?: string;
   paramKey?: string;
 }) {
   const router = useRouter();
@@ -58,8 +61,8 @@ export function SearchInput({
   }
 
   return (
-    <div className="relative">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={value}
         onChange={onChange}
